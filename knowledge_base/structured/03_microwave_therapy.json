@@ -1,0 +1,333 @@
+{
+  "case_id": "microwave_therapy_001",
+  "source": {
+    "application_library_path": "Heat_Transfer_Module/Medical_Technology/microwave_cancer_therapy",
+    "pdf_document": "docs/heat_transfer/03_microwave_therapy/Microwave Heating of a Cancer Tumor.pdf",
+    "reference": "K. Saito et al., 'Estimation of SAR Distribution of a Tip-Split Array Applicator for Microwave Coagulation Therapy,' IEICE Trans. Electronics, vol. E84-C, no. 7, pp. 948-954, 2001"
+  },
+  "scene_tags": {
+    "physics_domain": "heat_transfer",
+    "sub_domain": "bioheat_transfer",
+    "coupling": "rf_microwave_heating",
+    "geometry_type": "2D_axisymmetric_coaxial_antenna",
+    "dimension": "2D_axisymmetric",
+    "study_type": "frequency_transient",
+    "medical_application": "microwave_coagulation_therapy",
+    "tissue_types": ["liver"]
+  },
+
+  "expert_judgments": [
+    {
+      "factor": "blood_perfusion_as_heat_sink",
+      "judgment": "血流灌注是重要的散热机制，会显著限制加热区域范围——灌注率越低，热累积越强",
+      "evidence_original": "模型结果：'The perfusion of relatively cold blood seems to limit the extent of the area that is heated'；血液带走热量，使远离天线的组织维持在 37°C",
+      "evidence_inferred": "该案例所用 ωb=0.0036/s 是肝组织的典型值，但同一组织在不同病理状态下灌注率变化可达 5-10 倍。肿瘤组织的血管结构异常（渗漏性高、功能差），实际灌注率可能偏离正常值。作者未说明该参数来源",
+      "implication": "物理因素：ωb 值直接影响坏死区尺寸；高灌注组织（如肝脏）更难加热",
+      "confidence": "high",
+      "applicability_condition": "血流灌注显著的活体组织（ωb > 1e-4/s）在外部加热场景中",
+      "not_applicable_when": [
+        "离体/死亡组织（无灌注）",
+        "低灌注组织（脂肪、软骨、骨，ωb < 1e-4/s，灌注散热可忽略）",
+        "肿瘤血管化程度与正常组织显著不同时",
+        "灌注率因药物/手术干预而改变（如血管阻断）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "不确定灌注率", "suggestion": "做 ωb 灵敏度分析（取正常值 ×0.5, ×1, ×2），看温度场对灌注的依赖性"},
+        {"scenario": "肿瘤异质性灌注", "suggestion": "将肿瘤区域设为独立域，赋予不同于正常组织的 ωb；可考虑随机灌注模型"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "tissue_physiology"
+    },
+    {
+      "factor": "metabolic_heat_neglect",
+      "judgment": "在外部加热功率远大于新陈代谢产热的场景下，可忽略代谢热源 Qmet",
+      "evidence_original": "模型明确说明：'This model neglects the heat source from metabolism'；外热源（微波 10W）>> Qmet（~1W/m³量级）",
+      "evidence_inferred": "Qmet 的定量比较：肝组织 Qmet ≈ 10^4 W/m³（基数）+ 温度升高后代谢率上升。微波加热区功率密度 ≈ 10^6-10^7 W/m³（天线附近）→ 相差 100-1000 倍，安全忽略。但在远离天线的区域，Qmet 可能与电磁加热量级相近",
+      "implication": "simplification: 当外部加热功率 >> 新陈代谢产热时，Qmet=0 是合理简化",
+      "confidence": "high",
+      "applicability_condition": "外部加热功率密度 > 100× Qmet（即外热源 > 10^6 W/m³）的区域加热场景",
+      "not_applicable_when": [
+        "无外部热源的纯生理传热模型（需 Qmet 维持体温）",
+        "极低功率加热（功率密度 < 10^5 W/m³，与 Qmet 可比）",
+        "全局体温调节研究（如全身热疗）",
+        "关注代谢热对温度场微小贡献的精度要求极高考量"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "低功率或全身模型", "suggestion": "从文献获取对应组织的 Qmet 值，保留代谢热源项"},
+        {"scenario": "不确定是否可忽略", "suggestion": "设置 Qmet 后用与不用各算一次，比较温度差异是否可接受"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "simplification_strategy"
+    },
+    {
+      "factor": "temperature_dependent_perfusion",
+      "judgment": "更真实的模型应让血流灌注率 ωb 随温度变化——温度升高导致血管扩张、血流增加",
+      "evidence_original": "模型文档：'For a more realistic model, you might consider letting ωb be a function of the temperature'；手脚等肢体温度升高会明显增加血流量",
+      "evidence_inferred": "ωb(T) 的典型变化规律：39-40°C 开始血管扩张，42-45°C 达到峰值（ωb 可增至基线的 2-5 倍），>45°C 血管损伤导致灌注骤降。该非线性行为不能用简单线性近似捕获",
+      "implication": "enhancement: 常规模拟用固定 ωb，精度要求高时应使用 ωb(T) 函数",
+      "confidence": "medium",
+      "applicability_condition": "高精度组织热模拟、温度变化范围大（ΔT > 10°C）、或关注温度-血流反馈环的场景",
+      "not_applicable_when": [
+        "温度变化范围小（ΔT < 5°C），灌注变化 < 10%",
+        "仅需保守估计（固定 ωb 给出保守/低估的坏死区）",
+        "缺乏 ωb(T) 的可靠文献数据",
+        "离体组织（无灌注调节机制）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需要 ωb(T) 函数", "suggestion": "使用分段线性/平滑函数：T<39°C→ωb0, 39-44°C→2-4×ωb0, >45°C→0（血管塌陷）。或从文献中取已发表的 ωb(T) 曲线"},
+        {"scenario": "保守估计", "suggestion": "使用固定 ωb 的两种情况算边界：低灌注（ωb_min）和高灌注（ωb_max）"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "tissue_physiology"
+    },
+    {
+      "factor": "sequential_coupling_assumption",
+      "judgment": "单向顺序耦合（先频域电磁→再时域传热）只在材料属性不随温度变化时才成立",
+      "evidence_original": "模型使用 Frequency-Transient One-Way 预设研究；如果材料属性随温度变化，需全耦合求解",
+      "evidence_inferred": "特别关键的是：在 2.45GHz 下，水的介电常数随温度变化显著（37°C→100°C 时 εr 下降 ~25%）。肝组织的含水量高（~70%），温度升高后介电常数和电导率都会变化，导致电磁场分布发生偏移。单向耦合的误差会随温升增大",
+      "implication": "solver_choice: 单向耦合 vs 全耦合的决策依据——检查材料 εr(T), σ(T), k(T) 的温度依赖性",
+      "confidence": "high",
+      "applicability_condition": "材料属性随温度变化可忽略（变化 < 5%）、或温升范围小（ΔT < 10°C）",
+      "not_applicable_when": [
+        "温度变化 > 20°C（如热消融 ΔT ~ 60°C，材料属性显著变化）",
+        "组织脱水/碳化（含水量的变化改变介电性能）",
+        "含相变过程（熔化/汽化）",
+        "材料属性温度灵敏度已知很高（如特定频率下 εr(T) 剧烈变化）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "ΔT > 20°C", "suggestion": "使用全耦合求解（时域每步或每几步更新电磁场），或至少做 2-3 次单向耦合迭代（更新材料属性后重算）"},
+        {"scenario": "不确定误差", "suggestion": "先用单向耦合算一次→提取温升后更新材料属性→重算电磁场→比较两次电磁场差异"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "solver_strategy"
+    },
+    {
+      "factor": "specific_absorption_rate_evaluation",
+      "judgment": "SAR 是评估微波热疗效果的关键指标：SAR = Qh/ρ = (σ|E|²)/(2ρ)；SAR 分布预示温度分布",
+      "evidence_original": "模型计算 SAR 沿线分布并与文献比较验证；'Clearly the temperature field follows the heat source distribution quite well'",
+      "evidence_inferred": "SAR = σ|E|²/(2ρ) 是瞬时功率沉积密度，但温度分布还受热扩散和血流灌注影响。在血流灌注强的组织中，SAR 峰值和温度峰值可能发生空间偏移。SAR 与文献对比是验证电磁场正确性的方法，但不能替代温度验证",
+      "implication": "evaluation_metric: SAR 分布可替代温度分布作为热疗效果的初步评估指标",
+      "confidence": "high",
+      "applicability_condition": "电磁加热场景的疗效评估和文献验证；高灌注组织中 SAR 与温度分布有空间偏移",
+      "not_applicable_when": [
+        "血流灌注极强（如肾脏 ωb ~ 4e-2/s，SAR 峰值可能被灌注散热完全抵消）",
+        "需精确温度绝对值而非相对分布",
+        "强对流冷却场景（如血管附近的温度场与 SAR 分布显著不同）",
+        "脉冲加热（瞬态温度分布不能从稳态 SAR 推断）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "强灌注组织", "suggestion": "不能仅凭 SAR 推断温度；需结合 Pennes 方程计算稳态/瞬态温度场"},
+        {"scenario": "验证电磁场", "suggestion": "SAR 沿线分布是验证电磁场的好方法，但需结合积分吸收功率做双重验证"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "validation_metric"
+    },
+    {
+      "factor": "coaxial_slot_antenna_modeling",
+      "judgment": "同轴缝隙天线的建模要点：TEM 模式 → TM 轴对称（Hφ 标量方程）；PEC 边界条件替代导体内部",
+      "evidence_original": "模型描述：金属导体内部不建模，用边界条件（n×E=0）；2D 轴对称使用 TM 公式",
+      "evidence_inferred": "2D 轴对称 TM 公式依赖 Hφ 标量方程，该方法假设完全旋转对称，非对称结构（如侧偏馈电、弯曲天线）不适用。PEC 近似在 2.45GHz 下对铜导体的损耗忽略误差 <1%，可安全使用。缝隙尺寸（1mm）是匹配设计的关键——它决定了能量从天线的辐射强度",
+      "implication": "modeling_technique: 同轴结构用 Port 边界激励 + PEC 边界 + 散射边界截断",
+      "confidence": "high",
+      "applicability_condition": "旋转对称的同轴天线/探针结构；工作频率在微波频段（MHz-GHz）",
+      "not_applicable_when": [
+        "非旋转对称的天线结构（如侧馈、阵列天线）",
+        "需要精确计算导体损耗（如超低噪声接收天线）",
+        "天线弯曲或非共轴结构",
+        "多模或高阶模激励（TM0n 以外的模式）",
+        "频段 > 10GHz（PEC 近似误差增大）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "非旋转对称", "suggestion": "使用 3D 全波电磁求解，计算量增加 10-50 倍"},
+        {"scenario": "需导体损耗", "suggestion": "使用 Impedance Boundary Condition 或 Transition Boundary Condition 替代 PEC"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "antenna_modeling"
+    },
+    {
+      "factor": "mesh_for_wave_propagation",
+      "judgment": "电磁波传播的网格要求：传播路径上的介质域（同轴介电层）需要超细网格（0.15mm max），确保波型解析精度",
+      "evidence_original": "Dielectric 域网格：Max 0.15mm（~λ/20 at 2.45GHz）；组织域 3mm 粗网格即可",
+      "evidence_inferred": "在介电层（εr=2.03）中 λ ≈ 8.6mm，λ/20 ≈ 0.43mm，案例所用 0.15mm 实际是 λ/57——比标准要求更保守。而在肝组织（εr=43, λ ≈ 9.5mm）中 3mm 网格仅为 λ/3，对波动问题偏粗。但肝组织为高损耗介质，波在 1-2 个波长内衰减殆尽，粗网格造成的相位误差可被损耗掩盖，这是案例能用粗网格的真正原因",
+      "implication": "meshing: 关注波长：λ/10~λ/20 是电磁波网格的基本要求；热网格可粗于电磁网格",
+      "confidence": "high",
+      "applicability_condition": "电磁波传播问题的网格策略——频段决定波长，波长决定网格尺寸",
+      "not_applicable_when": [
+        "低损耗介质（波传播距离 >> 波长，相位误差累积）",
+        "关注远场辐射或干涉图样（相位精度要求高）",
+        "高频段（>10GHz，λ 更小，网格更细）",
+        "时域电磁求解（稳定性条件 CFL 可能要求更细网格）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "低损耗介质中的波传播", "suggestion": "网格尺寸 ≤ λ/10，并验证结果对网格的收敛性"},
+        {"scenario": "不确定网格是否够细", "suggestion": "将全局网格减半后重算，比较关键位置的场值变化 < 2% 视为收敛"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "mesh_strategy"
+    },
+    {
+      "factor": "tissue_absorbed_power_evaluation",
+      "judgment": "可通过体积分评估组织吸收的总功率：∫Qh dV，验证能量守恒（大部分输入功率被组织吸收）",
+      "evidence_original": "模型进行 Surface Integration 计算总耗散功率：'the tissue absorbs most of the 10 W input power'",
+      "evidence_inferred": "积分吸收功率 ≈ 输入功率是能量守恒的必要条件，但不是充分条件——它验证了总量正确，但不能保证空间分布正确。类似地，如果积分吸收功率显著小于输入功率（如 < 80%），说明有大量功率从边界泄漏或未被捕获",
+      "implication": "validation: 积分吸收功率 ≈ 输入功率 → 模型正确捕获了能量传输；显著差值提示边界/材料错误",
+      "confidence": "high",
+      "applicability_condition": "所有电磁加热模型的能量守恒验证",
+      "not_applicable_when": [
+        "存在显著辐射损耗（部分功率辐射到远场未被吸收）",
+        "天线效率很低（大部分功率反射回源，而不是被组织吸收）",
+        "积分域未覆盖所有有耗介质"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "验证空间分布正确性", "suggestion": "除了积分功率，还应验证 SAR 沿线/面分布，与文献或解析解对比"},
+        {"scenario": "边界泄漏检查", "suggestion": "如果 ∫Qh 明显 < P_in，检查边界条件是否反射了波、PML 是否有效"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "validation_metric"
+    },
+    {
+      "factor": "skin_depth_and_penetration",
+      "judgment": "2.45GHz 微波在肝组织中的穿透深度有限，热源集中在天线附近数毫米范围内",
+      "evidence_original": "模型结果：温升和坏死区域高度集中于天线周边；远离天线组织温度保持 37°C",
+      "evidence_inferred": "肝组织在 2.45GHz 的趋肤深度 δ = 1/√(πfμσ) ≈ 1-2 cm。这意味着在距天线 1-2 cm 处功率密度衰减至 1/e。模型几何（30mm×80mm）覆盖约 2-3 个趋肤深度，在组织外围功率已衰减至可忽略，因此边界采用热绝缘是合理的",
+      "implication": "物理认知：微波热疗的加热区域由天线设计和组织介电特性共同决定",
+      "confidence": "high",
+      "applicability_condition": "微波频段（MHz-GHz）的组织加热深度评估；组织域需 > 3-4 倍趋肤深度以模拟无限域",
+      "not_applicable_when": [
+        "低频 RF（<100MHz，趋肤深度 >> 组织域尺寸）",
+        "低损耗组织（如脂肪，δ 很大，加热区域均匀）",
+        "薄层组织（厚度 < δ，反射/透射效应显著）",
+        "频率和组织介电特性未知时需要先估算 δ"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需先估算加热深度", "suggestion": "δ = 1/√(πfμσ)，取组织 σ 在对应频率的值。若 δ >> 几何尺寸，可用 DC 近似（如 tumor_ablation），若 δ < 几何尺寸，需全波电磁求解"},
+        {"scenario": "不确定域边界是否足够远", "suggestion": "检查边界处功率密度是否 < 最大值的 1% ，否则扩大域或改用 PML"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "wave_propagation"
+    }
+  ],
+
+  "reasoning_chain": [
+    "Step 1: 识别场景——微波热疗，2.45GHz，同轴缝隙天线插入肿瘤组织",
+    "Step 2: 物理域——电磁波（频域）+ 生物传热（Pennes，时域），顺序单向耦合",
+    "Step 3: 简化——导体内部不建模（PEC 边界），Qmet=0，固定 ωb 值，单向耦合",
+    "Step 4: 几何——2D 轴对称（旋转对称），开放域加散射边界条件截断",
+    "Step 5: 激励——Port 边界（同轴类型），输入功率 10W",
+    "Step 6: 材料——肝脏从 Bioheat 库选取；同轴介电层/导管自定义介电常数",
+    "Step 7: 传热 BC——组织外边界热绝缘（n·∇T=0），初始 T = Tb = 37°C",
+    "Step 8: 网格——同轴介电层 0.15mm 细网格；组织域 3mm 粗网格",
+    "Step 9: 求解——先频域电磁场（f=2.45GHz），时时域传热（10min），输出温升和 SAR",
+    "Step 10: 验证——SAR 分布与文献对比验证；积分吸收功率 ≈ 输入功率验证能量守恒"
+  ],
+
+  "bc_template": {
+    "physics_interface": {
+      "primary_em": "electromagnetic_waves_frequency_domain",
+      "secondary_thermal": "bioheat_transfer",
+      "coupling": "electromagnetic_heating",
+      "study_type": "frequency_transient_one_way"
+    },
+    "boundary_conditions": [
+      {
+        "boundary": "coaxial_outer_walls",
+        "physics": "electromagnetic_waves",
+        "type": "perfect_electric_conductor",
+        "parameters": {},
+        "rationale": "金属导体以 BC 替代，不显式建模"
+      },
+      {
+        "boundary": "feed_port",
+        "physics": "electromagnetic_waves",
+        "type": "coaxial_port",
+        "parameters": {
+          "power": { "value": 10, "unit": "W" },
+          "mode": "TEM"
+        },
+        "rationale": "同轴端口的激励边界"
+      },
+      {
+        "boundary": "exterior_boundaries",
+        "physics": "electromagnetic_waves",
+        "type": "scattering_boundary_condition",
+        "parameters": {},
+        "rationale": "吸收出射波，模拟无限域"
+      },
+      {
+        "boundary": "tissue_exterior",
+        "physics": "bioheat_transfer",
+        "type": "thermal_insulation",
+        "parameters": {},
+        "rationale": "n·∇T=0，组织域截断处的合理假设（远场温度均匀）"
+      }
+    ],
+    "initial_conditions": [
+      {
+        "domain": "liver_tissue",
+        "physics": "bioheat_transfer",
+        "type": "temperature",
+        "parameters": {
+          "T": { "value": 37, "unit": "degC", "source": "T_blood" }
+        }
+      }
+    ],
+    "material_assignments": {
+      "liver_tissue": "Bioheat > Liver (human), εr=eps_liver, σ=sigma_liver",
+      "coaxial_dielectric": "εr=eps_diel=2.03, σ=0",
+      "catheter": "εr=eps_cat=2.60, σ=0 (PTFE)",
+      "air_gap": "Built-in > Air"
+    },
+    "solver_settings": {
+      "frequency": "2.45 GHz",
+      "power_input": "10 W",
+      "time_range": "range(0, 15[s], 10) min",
+      "mesh_electromagnetic_region": "max 0.15 mm (coaxial dielectric)",
+      "mesh_tissue_region": "max 3 mm",
+      "perfusion_rate": "omega_blood = 0.0036 1/s",
+      "blood_heat_capacity": "Cp_blood = 3639 J/(kg·K)"
+    }
+  },
+
+  "result_features": {
+    "max_temperature": "接近天线处最高，距离增大快速衰减至 37°C",
+    "sar_peak_location": "天线缝隙和尖端附近",
+    "necrotic_tissue_pattern": "天线周边高度坏死，远处无损伤",
+    "absorbed_power": "~10 W (组织吸收大部分输入功率)",
+    "blood_perfusion_effect": "显著限制加热区域范围",
+    "reference_match": "SAR 分布与 K. Saito 2001 文献吻合"
+  },
+
+  "cross_references": {
+    "related_cases": ["tumor_ablation_001", "dielectric_probe_001"],
+    "shared_principles": [
+      "Pennes bioheat equation with blood perfusion",
+      "Electromagnetic-thermal coupling",
+      "Arrhenius thermal damage"
+    ],
+    "key_differences_from_tumor_ablation": [
+      "微波（2.45GHz）vs DC 电加热",
+      "同轴缝隙天线 vs 四臂电极探针",
+      "外部组织边界热绝缘（n·∇T=0）vs 固定温度（37°C）",
+      "顺序单向耦合 vs DC 稳态电场+bioheat 瞬态",
+      "肝组织灌注率 0.0036/s vs 0.0064/s"
+    ],
+    "key_differences_from_dielectric_probe": [
+      "治疗功率（10W）vs 诊断功率（1mW）",
+      "肝脏组织 vs 皮肤组织",
+      "2.45GHz vs 35GHz",
+      "主要关注温升/坏死 vs 关注 S-parameter"
+    ],
+    "applicable_to_scenarios": [
+      "微波/射频热疗",
+      "电磁加热生物传热",
+      "SAR 分布评估",
+      "天线设计验证"
+    ],
+    "limitations": [
+      "固定灌注率未考虑温度依赖性",
+      "顺序耦合忽略材料属性的温度变化",
+      "仅肝脏组织参数",
+      "2D 轴对称无法捕捉 3D 效应"
+    ]
+  }
+}

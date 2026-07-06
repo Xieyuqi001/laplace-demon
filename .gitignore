@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# API Keys — 禁止提交含 Key 的配置文件
+# config.py 作为模板保留在仓库中，请填入自己的 Key 后使用
+src/agent/config_local.py
+
+# 下载的 PDF 原始文件较大，不进版本控制
+docs/heat_transfer/**/*.pdf
+
+# 临时文件
+*.tmp
+*.bak

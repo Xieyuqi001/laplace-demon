@@ -1,0 +1,395 @@
+{
+  "case_id": "tumor_ablation_001",
+  "source": {
+    "application_library_path": "Heat_Transfer_Module/Medical_Technology/tumor_ablation",
+    "pdf_document": "docs/heat_transfer/02_tumor_ablation/Hepatic Tumor Ablation.pdf",
+    "reference": "S. Tungjitkusolmun et al., 'Three-Dimensional Finite Element Analyses for Radio-Frequency Hepatic Tumor Ablation,' IEEE Trans. Biomed. Eng., vol. 49, no. 1, 2002"
+  },
+  "scene_tags": {
+    "physics_domain": "heat_transfer",
+    "sub_domain": "bioheat_transfer",
+    "coupling": "electric_currents_electromagnetic_heating",
+    "geometry_type": "3D_cylinder_with_embedded_probe",
+    "dimension": "3D",
+    "study_type": "time_dependent",
+    "medical_application": "tumor_ablation"
+  },
+
+  "expert_judgments": [
+    {
+      "factor": "tissue_bioheat_model_selection",
+      "judgment": "生物组织传热必须使用 Bioheat Transfer 接口（非普通 Heat Transfer in Solids），因为血流灌注显著影响温度场",
+      "evidence_original": "Pennes bioheat equation: δts·ρ·C·∂T/∂t + ∇·(-k∇T) = ρb·Cb·ωb·(Tb-T) + Qmet + Qext；右侧灌注项在活体组织中不可忽略",
+      "evidence_inferred": "作者隐含假设该组织有丰富血流灌注（肝组织灌注率 ~6.4e-3/s）。对于离体/非血管化组织，Bioheat 的灌注项无意义，普通 HT 接口即可",
+      "implication": "physics_interface: bioheat_transfer, 需启用 Biological Tissue 节点下的 Bioheat 子节点",
+      "confidence": "high",
+      "applicability_condition": "活体且有显著血流灌注（ωb > 1e-4/s 量级）的生物组织传热问题",
+      "not_applicable_when": [
+        "离体组织/尸体组织/体外细胞培养",
+        "非血管化组织（角膜、软骨薄层、体外工程支架）",
+        "组织中无持续血流灌注（手术中暂时阻断血供区域）",
+        "非生物材料（金属、聚合物、陶瓷加热）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "离体/非生物材料", "suggestion": "使用 Heat Transfer in Solids，计算量更小、概念更直接"},
+        {"scenario": "低灌注组织（软骨、脂肪）", "suggestion": "先用 Bioheat 但将 ωb 设为 0 或极低值，比较与普通 HT 的差异"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "physics_interface_selection"
+    },
+    {
+      "factor": "body_temperature_boundary",
+      "judgment": "模型外边界设固定温度 37°C (body temperature) 是合理假设，前提是组织域足够大，远端的边界扰动可忽略",
+      "evidence_original": "大圆柱组织域，外边界距热源远；血窦壁也设为37°C，与体内温度一致",
+      "evidence_inferred": "作者未给出'足够大'的定量标准。从几何推断：圆柱半径 50mm >> 电极影响半径 ~15-20mm，比值 >2.5 可作为经验参考",
+      "implication": "boundary_type: temperature, T0=37°C, 适用于足够大的组织域外边界",
+      "confidence": "high",
+      "applicability_condition": "组织域尺寸至少为热源影响区半径的 2.5 倍（该案例实际比值为 50mm/20mm=2.5）",
+      "not_applicable_when": [
+        "组织域半径 < 2.5 倍热源影响半径（边界温度会上升，37°C 假设失效）",
+        "皮肤暴露表面（皮肤与环境有对流，不能固定 37°C）",
+        "模型边界本身为热源（如边界加热式消融）",
+        "包含显著的温度梯度区域截断在边界附近"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "组织域不够大", "suggestion": "改用热绝缘边界（n·∇T=0）或人工扩展域到足够大"},
+        {"scenario": "皮肤暴露表面", "suggestion": "改用对流热通量边界 q = h(T_ext - T)，h ~5-15 W/m²K"},
+        {"scenario": "不确定域是否足够大", "suggestion": "做域尺寸灵敏度分析：逐步扩大域，检查温度场变化 <1% 时视为收敛"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition"
+    },
+    {
+      "factor": "heat_flux_continuity_on_interior",
+      "judgment": "不同组织界面上默认使用热通量连续（n·(k1∇T1 - k2∇T2) = 0），无需额外设置",
+      "evidence_original": "模型文档：'Assume heat flux continuity on all other boundaries'",
+      "evidence_inferred": "该假设成立的前提是不同组织层间理想热接触（无空气间隙、无接触热阻）。在真实体内环境中，组织界面通常符合此假设",
+      "implication": "默认设置即可，无需添加额外边界条件",
+      "confidence": "high",
+      "applicability_condition": "各组织界面为理想热接触，无间隙、无涂层、无接触热阻",
+      "not_applicable_when": [
+        "存在植入物-组织界面（金属/聚合物与组织间有接触热阻）",
+        "存在空气间隙（如穿刺套管-组织间隙）",
+        "存在高热阻涂层或介质的界面",
+        "相变界面（如冻结/融化前沿）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "植入物-组织界面", "suggestion": "使用 Thin Layer 边界条件或设置等效接触热阻 R_th"},
+        {"scenario": "存在明显间隙", "suggestion": "显式建模间隙域，或使用接触热阻边界条件"}
+      ],
+      "criticality": "low",
+      "methodology_tag": "boundary_condition_default"
+    },
+    {
+      "factor": "electric_field_timescale",
+      "judgment": "在肿瘤消融的时间尺度下（分钟级），电场是稳态的，不需要瞬态求解",
+      "evidence_original": "模型将 Electric Currents 方程形式设为 Stationary，仅 Bioheat Transfer 做瞬态",
+      "evidence_inferred": "隐含假设：电场的传播时间（ns-μs 级）<< 热扩散时间（s-min 级），因此电场在任何时刻可视为瞬态平衡。对 DC 和工频 AC 严格成立",
+      "implication": "setup: Electric Currents → Equation form: Stationary; 消解时间大幅缩短 (无需求解电场瞬态)",
+      "confidence": "high",
+      "applicability_condition": "所有电热耦合问题中，电场建立时间 << 热过程时间常数（差值 > 6 个数量级）",
+      "not_applicable_when": [
+        "脉冲功率源（脉宽 μs-ms 级，与热扩散时间可比）",
+        "极高频交变场（需考虑趋肤深度瞬态建立过程）",
+        "材料电导率在过程中剧烈变化（如组织碳化、脱水）",
+        "电磁脉冲（EMP）或超宽带激励"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "脉冲功率", "suggestion": "使用全瞬态电磁求解（计算量大，需时域求解器）；可先做频域分析+脉冲响应近似"},
+        {"scenario": "材料属性变化显著", "suggestion": "需全耦合迭代：每时间步更新电导率，重新求解电场"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "solver_strategy_timescale"
+    },
+    {
+      "factor": "dc_approximation_for_rf",
+      "judgment": "射频（RF）加热可用直流（DC）近似替代交流，前提是不关心频率效应",
+      "evidence_original": "模型明确说明：'while the original uses RF heating (with AC currents), the COMSOL Multiphysics model approximates the energy with DC currents'",
+      "evidence_inferred": "作者做此近似是因为该模型主要关注热效应总量，而非电磁场分布。对于 ~500kHz RF 消融，趋肤深度 >> 组织域尺寸，因此 DC 近似误差小",
+      "implication": "简化策略：DC approximation 在能量沉积总量近似时有效",
+      "confidence": "medium",
+      "applicability_condition": "仅关心热效应总量、不关心电磁场分布细节；且趋肤深度 >> 几何特征尺寸",
+      "not_applicable_when": [
+        "需要精确 SAR 分布（电磁场分布直接影响结果）",
+        "高频微波（>100MHz，趋肤深度 < 几何尺寸，出现驻波效应）",
+        "多频激励或宽带分析",
+        "天线设计或阻抗匹配分析",
+        "材料介电损耗频率依赖性显著时"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需要精确电磁分布", "suggestion": "使用 RF 模块的频域或全波求解"},
+        {"scenario": "不确定趋肤深度", "suggestion": "先计算 δ = sqrt(2/(ωμσ))，与几何最小尺寸比较；若 δ < 3× 几何特征尺寸，则不能用 DC 近似"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "simplification_strategy"
+    },
+    {
+      "factor": "boundary_condition_electric_ground",
+      "judgment": "组织外边界接地面（V=0），电极表面施加 22V 电压",
+      "evidence_original": "cylinder outer walls: Ground (0V); electrode surfaces: V0=22V",
+      "evidence_inferred": "隐含假设：患者体外贴有接地参考电极（中性电极），这是单极射频消融的标准配置。22V 是针对该几何和组织的典型值，不可直接迁移",
+      "implication": "typical_setting: 接地-高压电极结构，适用于所有电热消融模型",
+      "confidence": "high",
+      "applicability_condition": "单极射频消融配置（体内主动电极 + 体外接地参考电极）",
+      "not_applicable_when": [
+        "双极消融配置（两个主动电极、无参考电极）",
+        "电容耦合加热（非接触式电极）",
+        "绝缘电极加热（仅针尖裸露）",
+        "多极/多通道独立控制配置",
+        "无需电场的纯热传导模型"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "双极配置", "suggestion": "两个电极分别施加 V0 和 -V0 或按实际电压设置"},
+        {"scenario": "仅热传导", "suggestion": "不需要 Electric Currents 接口，直接用体热源"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "electrode_configuration"
+    },
+    {
+      "factor": "tissue_damage_temperature_threshold",
+      "judgment": "肿瘤细胞死亡阈值在 45-50°C；确定坏死区域可用 50°C 等温面可视化",
+      "evidence_original": "模型文档：'removes the tumorous tissue by heating it above 45°C to 50°C'；结果分析中使用 50°C isosurface",
+      "evidence_inferred": "50°C 等温面是 Arrhenius 积分的简化替代，适用于快速升温 + 高温维持场景。但物理上，细胞损伤是时间-温度耦合的——45°C 保持 30 分钟也可能导致完全坏死。该简化丢失了时间维度",
+      "implication": "post_processing: 以 50°C 等温面作为坏死区域近似指标",
+      "confidence": "high",
+      "applicability_condition": "快速升温（>10°C/min）且维持温度 >50°C 的热消融场景",
+      "not_applicable_when": [
+        "慢速升温（低功率长时间加热，如 <5°C/min）",
+        "非肝脏组织（不同组织耐热性差异大）",
+        "需要精确区分存活/坏死的边界（手术规划）",
+        "非致死热效应研究（如热休克蛋白、热耐受）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需要精确坏死边界", "suggestion": "使用完整的 Arrhenius 积分（Thermal Damage 功能），而非等温面近似"},
+        {"scenario": "慢速升温", "suggestion": "必须使用 Arrhenius；50°C 等温面会严重低估坏死区域"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "damage_assessment"
+    },
+    {
+      "factor": "thermal_damage_model",
+      "judgment": "组织损伤需用 Arrhenius 动力学模型计算累积损伤：dα/dt = A·exp(-ΔE/RT)；坏死分数 θd = 1 - exp(-α)",
+      "evidence_original": "模型内置 Thermal Damage 功能，使用 Arrhenius kinetics，参数 A (frequency factor) 和 ΔE (activation energy) 依赖组织类型",
+      "evidence_inferred": "Arrhenius 参数的指数敏感性极高——ΔE 误差 5% 可导致损伤分数偏差数倍。文献中同一组织的 A, ΔE 值因测量方法不同可差 2-3 个数量级。模型直接使用 COMSOL 材料库的默认值是一种'足够好'的近似",
+      "implication": "physics_feature: Bioheat Transfer → Biological Tissue → Thermal Damage; 需根据组织类型设置 Arrhenius 参数",
+      "confidence": "high",
+      "applicability_condition": "标准热损伤评估（细胞在 43-100°C 范围内的热致坏死）",
+      "not_applicable_when": [
+        "组织脱水/碳化阶段（水分蒸发后 Arrhenius 不再适用）",
+        "温度 > 100°C（水相变主导，需多相流模型）",
+        "低温冻伤/冷冻消融（Arrhenius 不适用，需用不同损伤模型）",
+        "需要区分凋亡与坏死的场景（Arrhenius 只模拟坏死）",
+        "需精确 Arrhenius 参数但无法获取可靠文献值时"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "温度 > 100°C", "suggestion": "启用多相流传热或至少使用等效比热法处理潜热"},
+        {"scenario": "无可靠参数", "suggestion": "使用材料库默认值做保守估计，或在结果中注明参数不确定性范围"},
+        {"scenario": "冷冻消融", "suggestion": "使用 Bioheat 的 freezing damage 模型或专门的 cryo-damage 模型"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "damage_model"
+    },
+    {
+      "factor": "mesh_refinement_electrode",
+      "judgment": "电极附近电场/温度梯度极大，需局部加密网格（最大单元 0.38mm，电极域最小单元 0.35mm）；远离源区域可用粗网格",
+      "evidence_original": "电极域(Domains 2,5-7): 最大0.38mm, 最小0.35mm；穿刺针体(Domains 3,4): 最大1.3mm, 最小1.1mm",
+      "evidence_inferred": "这些绝对尺寸以该案例的几何尺寸（电极 ~1mm 量级）为基准。如果电极尺寸变化 10 倍，网格尺寸也应同比例缩放。核心原则是：电极附近应保证至少 5-10 层单元跨越温度梯度区",
+      "implication": "meshing: 电极/热源周围需局部尺寸控制，建议 edge sizing 或 domain sizing",
+      "confidence": "high",
+      "applicability_condition": "所有点/线热源附近需局部网格加密",
+      "not_applicable_when": [
+        "热源为面源或体源（非点/线源，温度梯度平缓）",
+        "几何尺寸与案例差异 > 10 倍（需同比例缩放网格尺寸）",
+        "使用自适应网格重构时",
+        "使用不同单元形状（六面体/棱柱 vs 四面体，尺寸标准不同）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "不同几何尺度", "suggestion": "以热源特征尺寸 d 为基准：加密区 ~ d/10 ~ d/5，过渡区 ~ d，远场 ~ 3d"},
+        {"scenario": "不确定加密程度", "suggestion": "做网格收敛性分析：加密网格至温度变化 < 1% 时视为收敛"}
+      ],
+      "criticality": "low",
+      "methodology_tag": "mesh_strategy"
+    },
+    {
+      "factor": "blood_perfusion_parameters",
+      "judgment": "肝脏组织血液灌注率 ωb=6.4e-3/s，血液热容 cb=4180 J/(kg·K)，血液密度 ρb=1000 kg/m³ 作为默认参数",
+      "evidence_original": "Parameter list: rho_b=1000, c_b=4180, omega_b=6.4e-3, T_b=37°C",
+      "evidence_inferred": "肝脏是高度血管化器官，灌注率相对较高。不同组织的 ωb 差异可达 10 倍：脂肪(~1e-4/s)、肌肉(~5e-4/s)、肾脏(~4e-2/s)。肿瘤的灌注率可能低于或高于正常组织（取决于肿瘤类型和血管化程度），模型未区分",
+      "implication": "material_params: 不同组织 perfusion rate 需查文献调整；血液热物性值相对稳定",
+      "confidence": "high",
+      "applicability_condition": "肝脏组织生物传热；灌注率适用于正常肝组织",
+      "not_applicable_when": [
+        "非肝脏组织（需替换为对应组织的 ωb 值）",
+        "肿瘤组织与正常组织灌注率显著不同时",
+        "温度变化 > 15°C（ωb 随温度变化显著，需考虑 ωb(T)）",
+        "含药物干预改变血流的场景（如血管阻断、血管收缩剂）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "其他组织", "suggestion": "查文献获取对应 ωb：脂肪 ~1e-4/s，肌肉 ~5e-4/s，肾 ~4e-2/s，皮肤 ~2e-4/s"},
+        {"scenario": "温度变化大", "suggestion": "使用 ωb(T) 函数（可内置或用户定义），或至少做高/低灌注率灵敏度分析"},
+        {"scenario": "不确定正确值", "suggestion": "做参数扫描（ωb ×0.5, ×1, ×2），检验温度场对灌注率的敏感性"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "tissue_parameters"
+    },
+    {
+      "factor": "mesh_resolution_narrow_regions",
+      "judgment": "为解决狭窄区域网格分辨率问题，可将 Mesh → Size → Resolution of narrow regions 设为0，避免过度加密",
+      "evidence_original": "模型设置：Resolution of narrow regions = 0（默认1）",
+      "evidence_inferred": "将该参数设为 0 意味着 COMSOL 不会在狭窄间隙中强制加密网格。此设置安全的前提是：狭窄间隙非关键传热路径或间隙中的物理场不重要",
+      "implication": "meshing_setting: Resolution of narrow regions = 0 可有效控制总网格量",
+      "confidence": "medium",
+      "applicability_condition": "几何中含狭窄间隙但该间隙非关键传热路径或物理场不重要时",
+      "not_applicable_when": [
+        "狭窄间隙中的物理场直接影响结果（如间隙中的流体/电场/温度梯度）",
+        "间隙本身就是要研究的关键区域（如薄膜传热、微流道）",
+        "使用自适应网格细化时"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "间隙是传热关键路径", "suggestion": "保留 Resolution of narrow regions = 1 或更高，或手动在间隙处设置边界层网格"}
+      ],
+      "criticality": "low",
+      "methodology_tag": "mesh_strategy"
+    },
+    {
+      "factor": "temperature_unit_convention",
+      "judgment": "生物传热模型更方便用摄氏度（°C），但 COMSOL 内核默认用开尔文（K）；参数表中 37°C 自动换算为 310.15K",
+      "evidence_original": "模型文档：'The standard temperature unit in COMSOL Multiphysics is kelvin (K). This tutorial uses the Celsius temperature scale, which is more convenient for models involving the bioheat equation'",
+      "evidence_inferred": "该选择的核心原因是：Pennes 方程中的体温（37°C）和损伤阈值（45-50°C）用开尔文表示不直观。这纯粹是可用性考虑，不影响物理结果",
+      "implication": "usability: 在 Settings 中使用 degC 后缀，COMSOL 自动换算",
+      "confidence": "high",
+      "applicability_condition": "所有生物传热模型（其他物理域也可用摄氏度）",
+      "not_applicable_when": [
+        "耦合涉及 T^4 辐射项时（需注意辐射公式使用绝对温度）",
+        "自定义材料属性中使用 T 变量时（注意 T 以 K 为单位）",
+        "与外部代码耦合时需确认单位制一致"
+      ],
+      "alternative_suggestions": [],
+      "criticality": "low",
+      "methodology_tag": "usability"
+    }
+  ],
+
+  "reasoning_chain": [
+    "Step 1: 识别问题类型——肿瘤消融属于生物传热 + 电热耦合过程，确定使用 Bioheat Transfer + Electric Currents 接口",
+    "Step 2: 判断时间尺度——消融过程 10 分钟，电场建立 << 热过程，Electric Currents 设为 Stationary，仅 bioheat 做瞬态",
+    "Step 3: 简化策略——RF 交流加热可用 DC 近似替代，前提是不关心频率效应",
+    "Step 4: 确定几何——3D 圆柱组织域 + 四臂电极探针 + 大血管，尺寸以保证远端边界不受热源影响为准",
+    "Step 5: 材料赋值——肝脏组织从 Bioheat 材料库选取，血液、电极、针体分别定义材料属性",
+    "Step 6: 边界条件设置——电边界：外壁接地(0V)，电极 22V；热边界：外壁和血管壁固定 37°C；内部界面热通量连续",
+    "Step 7: 损伤模型——启用 Thermal Damage (Arrhenius kinetics)，监测坏死分数",
+    "Step 8: 网格策略——电极附近局部加密(0.35mm)，远离区域放松(1.3mm)，狭窄区域分辨率设0控制总量",
+    "Step 9: 求解——瞬态求解器，输出时间 range(0, a_time/4, a_time)，监测电极尖端温度和三点坏死分数",
+    "Step 10: 评估——50°C 等温面作为坏死区域近似，97°C 稳定温度在安全范围内"
+  ],
+
+  "bc_template": {
+    "physics_interface": {
+      "primary": "bioheat_transfer",
+      "secondary": "electric_currents",
+      "coupling": "electromagnetic_heating",
+      "study_type": "time_dependent"
+    },
+    "geometry_bounds": {
+      "domain_type": "cylinder",
+      "radius": "50 mm",
+      "height": "120 mm",
+      "domain_size_rationale": "远大于热源影响区，确保外边界37°C假设有效"
+    },
+    "boundary_conditions": [
+      {
+        "boundary": "tissue_exterior_walls",
+        "physics": "bioheat_transfer",
+        "type": "temperature",
+        "parameters": {
+          "T0": { "value": 37, "unit": "degC" }
+        },
+        "rationale": "身体核心温度，域足够大时远端边界不受热源影响"
+      },
+      {
+        "boundary": "blood_vessel_walls",
+        "physics": "bioheat_transfer",
+        "type": "temperature",
+        "parameters": {
+          "T0": { "value": 37, "unit": "degC" }
+        },
+        "rationale": "血流维持血管壁温度在体温"
+      },
+      {
+        "boundary": "all_interior_boundaries",
+        "physics": "bioheat_transfer",
+        "type": "heat_flux_continuity",
+        "parameters": {},
+        "rationale": "组织界面默认理想热接触，无需额外条件"
+      },
+      {
+        "boundary": "tissue_exterior_walls",
+        "physics": "electric_currents",
+        "type": "ground",
+        "parameters": {
+          "V": { "value": 0, "unit": "V" }
+        },
+        "rationale": "完成回路"
+      },
+      {
+        "boundary": "electrode_surfaces",
+        "physics": "electric_currents",
+        "type": "electric_potential",
+        "parameters": {
+          "V0": { "value": 22, "unit": "V" }
+        },
+        "rationale": "施加电压产生电场，经焦耳热升温"
+      }
+    ],
+    "initial_conditions": [
+      {
+        "domain": "all_tissue",
+        "physics": "bioheat_transfer",
+        "type": "temperature",
+        "parameters": {
+          "T": { "value": 37, "unit": "degC" }
+        }
+      }
+    ],
+    "material_assignments": {
+      "liver_tissue": "Bioheat > Liver (human) — 预定义材料库",
+      "blood_vessel": "自定义: k=0.543 W/(m·K), ρ=rho_b(1000), Cp=c_b(4180), σ=0.667 S/m",
+      "electrodes": "自定义: σ=1e8 S/m, k=18 W/(m·K), ρ=6450 kg/m³, Cp=840 J/(kg·K)",
+      "trocar_tip": "自定义: σ=4e6 S/m, k=71 W/(m·K), ρ=21500 kg/m³, Cp=132 J/(kg·K)",
+      "trocar_base": "自定义: σ=1e-5 S/m, k=0.026 W/(m·K), ρ=70 kg/m³, Cp=1045 J/(kg·K)"
+    },
+    "solver_settings": {
+      "time_range": "range(0, 150, 600) seconds",
+      "time_unit": "min",
+      "mesh_electrode_region": "max 0.38 mm, min 0.35 mm",
+      "mesh_other_regions": "max 1.3 mm, min 1.1 mm",
+      "mesh_narrow_resolution": 0
+    }
+  },
+
+  "result_features": {
+    "key_temperatures": {
+      "electrode_tip_steady_state": "~97°C",
+      "tumor_ablation_threshold": "45-50°C",
+      "body_temperature": "37°C"
+    },
+    "time_to_steady_state": "~600 s (10 min)",
+    "necrotic_tissue_fraction": "电极附近最高，>0.8；随距离急剧衰减",
+    "convergence_indicators": "温度在 10 min 达稳态"
+  },
+
+  "cross_references": {
+    "related_cases": ["microwave_therapy_001", "dielectric_probe_001"],
+    "applicable_to_scenarios": [
+      "射频/微波热消融",
+      "电热耦合生物传热",
+      "多组织层传热模型",
+      "Arrhenius 组织损伤评估"
+    ],
+    "limitations": [
+      "DC 近似不适用于需要精确 RF 场分布的场景",
+      "肝脏组织参数不直接适用于皮肤/脂肪等其他组织",
+      "单血管简化模型，真实组织微循环更复杂"
+    ]
+  }
+}

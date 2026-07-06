@@ -1,0 +1,317 @@
+{
+  "case_id": "dielectric_probe_001",
+  "source": {
+    "application_library_path": "Heat_Transfer_Module/Medical_Technology/conical_dielectric_probe",
+    "pdf_document": "docs/heat_transfer/04_dielectric_probe/Modeling a Conical Dielectric Probe for Skin Cancer Diagnosis.pdf"
+  },
+  "scene_tags": {
+    "physics_domain": "heat_transfer",
+    "sub_domain": "bioheat_transfer",
+    "coupling": "rf_electromagnetic_heating",
+    "geometry_type": "2D_axisymmetric_with_probe",
+    "dimension": "2D_axisymmetric",
+    "study_type": "frequency_transient",
+    "medical_application": "skin_cancer_diagnosis",
+    "tissue_types": ["skin", "skin_tumor"]
+  },
+
+  "expert_judgments": [
+    {
+      "factor": "skin_bioheat_model_selection",
+      "judgment": "皮肤组织传热使用 Bioheat Transfer 接口。在功率极低时（<1mW）添加 Bioheat 的主要原因是医疗器械安全评估的规范要求（需定量证明无害），而非物理必要性",
+      "evidence_original": "模型在 RF 分析后添加 Bioheat Transfer 接口，耦合 Electromagnetic Heating，皮肤域 Domain 3-4",
+      "evidence_inferred": "添加 Bioheat 的核心动机不是预测温升（因为预期 ΔT 极小），而是满足安全合规要求——任何人体电磁暴露仿真都应包含热安全分析。即使预期'无损伤'，也需要 Arrhenius 积分给出定量证明（θd≈0），而非仅定性说'ΔT很小'",
+      "implication": "physics_interface: bioheat_transfer, 应用于皮肤组织域。理解动机：极高功率→Bioheat 为物理必需；极低功率→Bioheat 为安全合规",
+      "confidence": "high",
+      "applicability_condition": "任何涉及活体皮肤/组织暴露于电磁辐射的仿真——无论预期温升大小",
+      "not_applicable_when": [
+        "非生物材料（金属、聚合物）→ 用 Heat Transfer in Solids",
+        "离体/死亡组织（无灌注、无生物活性）→ 用普通 HT",
+        "仅关注电磁场分布、完全不关心温度 → 不需要 Bioheat",
+        "非人体暴露（如通信设备本身的散热仿真）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "离体或非生物材料", "suggestion": "使用 Heat Transfer in Solids，计算量更小、物理更直接"},
+        {"scenario": "仅电磁场不关心热", "suggestion": "移除所有传热接口，仅保留电磁求解"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "physics_interface_selection"
+    },
+    {
+      "factor": "skin_initial_temperature",
+      "judgment": "暴露于室温（~25°C）环境的裸露皮肤表面初始温度设为 34°C（非核心体温 37°C），这是表皮散热与环境对流平衡后的典型值",
+      "evidence_original": "参数表：T0=34°C；这是与 tumor_ablation (T0=37°C) 的关键差异",
+      "evidence_inferred": "该值反映了皮肤表面暴露于室温环境、存在自然对流散热的物理平衡。深层组织仍应使用 37°C。该模型将整个 ~0.7mm 薄层皮肤域统一设为 34°C 是一种薄层近似",
+      "implication": "initial_condition: 皮肤表面 = 34°C, 皮下组织 = 37°C；多层皮肤模型需域依赖的初始温度",
+      "confidence": "high",
+      "applicability_condition": "裸露皮肤表面、暴露于室温环境（~20-26°C）的薄层模型（厚度 < 1mm）",
+      "not_applicable_when": [
+        "皮肤浸入水中或贴附热源/冷源",
+        "模型域包含深层皮下组织（需分层：表皮 34°C → 真皮 35°C → 皮下 37°C）",
+        "环境温度显著偏离室温（如高温 >35°C 或低温 <10°C 环境）",
+        "存在强迫对流（风扇吹风，风速 >1m/s）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "包含深层组织的模型", "suggestion": "分层初始条件：表皮 34°C，真皮 35°C，皮下 37°C，使用显式域设置"},
+        {"scenario": "热源贴附表面", "suggestion": "初始条件保持 34°C，但边界条件改为对流热通量 q = h(T_ext - T)"},
+        {"scenario": "非室温环境", "suggestion": "重新估算与环境的换热平衡温度作为 T0"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "initial_condition"
+    },
+    {
+      "factor": "low_power_thermal_effect_assessment",
+      "judgment": "输入功率 <= 1mW 的毫米波皮肤暴露下温升 < 0.06K，可安全判定无热损伤风险。该分析本质是医疗器械安全合规的记录在案的无害性验证",
+      "evidence_original": "模型结果：ΔT < 0.06K after 10 min；Fraction of necrotic tissue 在 Figure 5 中接近零",
+      "evidence_inferred": "作者添加 Bioheat + Arrhenius 的主要目的不是预测温度（ΔT 极小），而是满足安全评估的规范性流程要求。即使预期无损伤，也需要定量证明（Arrhenius 积分 θd≈0），而非仅定性断言",
+      "implication": "非治疗性射频/毫米波人体暴露评估：单向耦合（one-way EM→thermal）即可，无需全耦合",
+      "confidence": "high",
+      "applicability_condition": "非治疗性射频/毫米波人体暴露评估，功率水平 <= 10mW，预期温升 < 1K",
+      "not_applicable_when": [
+        "治疗性加热（功率 > 100mW，温升 > 1K，不再是安全评估范畴）",
+        "需精确温度绝对值而非保守上限",
+        "材料属性在温度变化 > 1K 时显著变化（需全耦合）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "治疗性加热", "suggestion": "需全耦合或多轮迭代耦合，因为材料属性随温度变化"},
+        {"scenario": "安全的功率上限估测", "suggestion": "用 ΔT ∝ P_in 线性外推估算功率安全上限"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "safety_verification"
+    },
+    {
+      "factor": "skin_tumor_material_differentiation",
+      "judgment": "皮肤肿瘤组织与健康皮肤的介电性能（复介电常数）不同——肿瘤含水量更高→εr''更大→介电损耗更高→S11 反射更强",
+      "evidence_original": "模型使用 Dielectric loss 模型描述人体皮肤组织，肿瘤 εr'' 高于健康皮肤；S11 反射系数差异显著（-9.83dB vs -8.97dB）",
+      "evidence_inferred": "完整的物理链：肿瘤含水量高 → 复介电常数虚部 εr'' 增大 → 等效电导率 σeff = ωε0εr'' 升高 → 介电损耗 Q = σ|E|²/2 增大 → 反射增强（S11 增大）。这也是为什么肿瘤病例同时是热分析的最坏情况",
+      "implication": "material_model: 复介电常数区分健康/病变组织；介电损耗设置（Dielectric loss model）",
+      "confidence": "high",
+      "applicability_condition": "基于介电特性差异的皮肤/组织检测或诊断模型",
+      "not_applicable_when": [
+        "组织含水量差异很小（如骨肿瘤 vs 正常骨组织）",
+        "频率低于 1GHz（含水量对介电常数的影响减弱）",
+        "肿瘤与正常组织的灌注率差异可能抵消介电损耗差异导致的温升"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "介电差异小", "suggestion": "考虑使用超声/光声等其他检测模态，或结合多频点 S-parameter"},
+        {"scenario": "需精确复介电常数", "suggestion": "从文献中获取对应频率和组织的精确测量值，而非教程的近似值"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "material_modeling"
+    },
+    {
+      "factor": "pml_boundary_for_wave_absorption",
+      "judgment": "外部空气域需用 PML（完美匹配层）吸收向外辐射的电磁波，避免边界反射污染结果",
+      "evidence_original": "模型在 Domains 1,9 设置 Perfectly Matched Layer",
+      "evidence_inferred": "PML 的厚度通常设为 λ/4-λ/2（该模型中为 lda0 = 8.56mm），且需足够远离散射体。模型使用圆形+层扩展实现",
+      "implication": "boundary_condition: 开放域电磁问题必须使用 PML 或散射边界条件截断",
+      "confidence": "high",
+      "applicability_condition": "所有开放域电磁波辐射/散射问题，尤其是需要吸收宽角度入射波的场景",
+      "not_applicable_when": [
+        "闭合域问题（波导截止、腔体谐振）",
+        "仅关注近场（散射边界条件更高效）",
+        "计算资源极其有限（散射边界条件计算量小于 PML）",
+        "PML 厚度不足（< λ/4）可能导致吸收不完全"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "计算资源受限", "suggestion": "使用散射边界条件（SBC）替代 PML，但要注意 SBC 对斜入射波吸收不完美"},
+        {"scenario": "不确定 PML 是否有效", "suggestion": "拉伸 PML 厚度或增加层数，检查结果是否变化"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "boundary_condition"
+    },
+    {
+      "factor": "skin_dielectric_properties_approximation",
+      "judgment": "35GHz 下皮肤和肿瘤的电磁材料属性使用近似值即可证明 S-parameter 方法的可行性；深入研究需精确测量",
+      "evidence_original": "模型文档：'The electromagnetic material properties of skin and tumor at 35 GHz are approximated to show the feasibility... For any further research, extracting accurate data is recommended'",
+      "evidence_inferred": "该案例本质是教学教程（tutorial），不是研究论文（research paper）。它的目的是演示方法可行性，不保证数值精度。从该案例提取的参数数值置信度 ≠ 方法逻辑置信度——方法逻辑（S11 区分组织类型）是可靠知识，参数值（具体 εr）是近似值",
+      "implication": "方法论提示：概念验证阶段可使用近似值，工程验证需精确测量。方法逻辑可用于推理，数值参数不可直接迁移",
+      "confidence": "high",
+      "applicability_condition": "概念验证（proof-of-concept）阶段、可行性研究、教学演示",
+      "not_applicable_when": [
+        "医疗器械注册/认证所需的精确仿真",
+        "需要与实验测量定量对比",
+        "参数值对结果敏感度高的场景",
+        "用于训练数据或构建数字孪生"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "工程验证", "suggestion": "从文献/数据库（如 IT'IS Foundation 材料库）获取精确的复介电常数"},
+        {"scenario": "需定量精度", "suggestion": "在 30-100GHz 范围内获取频率依赖的介电谱数据"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "data_quality"
+    },
+    {
+      "factor": "skin_thickness_in_mm_wave_model",
+      "judgment": "皮肤组织中肿瘤厚度设为 0.7mm，位于皮肤表层下方；2D 轴对称几何简化建模",
+      "evidence_original": "Geometry: Rectangle 5 (tumor) — width=6.5mm, height=0.7mm, positioned at z=-13.5",
+      "evidence_inferred": "35GHz 下皮肤穿透深度有限（趋肤深度 ~1-2mm），因此肿瘤设在表层（z=-13.5mm 处），厚度 0.7mm 合理。但该模型仅使用 2 层组织区分（健康皮肤/肿瘤），未建模表皮-真皮-皮下完整多层结构",
+      "implication": "几何参数：高频（35GHz）电磁场在皮肤表层穿透深度有限，肿瘤厚度 ~0.7mm 合理",
+      "confidence": "medium",
+      "applicability_condition": "毫米波频段（30-100GHz）的皮肤组织建模，适用于 2 层简化模型的可行性验证",
+      "not_applicable_when": [
+        "需要精确多层皮肤建模（表皮~0.1mm, 真皮~2mm, 皮下组织~10mm）",
+        "频率较低（<10GHz，穿透深度 > 5mm，需考虑皮下层）",
+        "肿瘤深度未知或 > 2mm"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "多层皮肤建模", "suggestion": "显式建模 3-4 层：epidermis（0.1mm）、dermis（1-2mm）、hypodermis（5-10mm）、深层组织"},
+        {"scenario": "不同频段", "suggestion": "根据 δ = 1/√(πfμσ) 估算穿透深度，确保几何厚度覆盖感兴趣区域"}
+      ],
+      "criticality": "low",
+      "methodology_tag": "geometry_simplification"
+    },
+    {
+      "factor": "frequency_domain_and_transient_sequential",
+      "judgment": "电磁-热耦合可采用顺序求解（先频域电磁场，再时域传热），前提是材料属性不依赖于温度",
+      "evidence_original": "模型使用 Frequency-Transient, One-Way Electromagnetic Heating 预设研究",
+      "evidence_inferred": "在该案例中 ΔT < 0.06K，材料属性随温度变化极小，单向耦合完全可行。这与 microwave_therapy（ΔT~50°C）形成鲜明对比——后者单向耦合的误差会大得多",
+      "implication": "solver_strategy: 单向耦合（one-way coupling）在材料属性温度依赖性弱时大幅节省计算资源",
+      "confidence": "high",
+      "applicability_condition": "电磁热耦合中材料属性不随温度显著变化（ΔT < 5°C，或材料属性温度灵敏度已知很低）",
+      "not_applicable_when": [
+        "温度变化 > 20°C（介电常数、电导率、热导率可能显著变化）",
+        "涉及相变（熔化、汽化、脱水）",
+        "极低频或 DC 加热外材料属性已随温度变化"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "ΔT > 20°C", "suggestion": "使用全耦合求解，或至少做迭代耦合"},
+        {"scenario": "不确定", "suggestion": "做灵敏度分析：用更新后的材料属性重算电磁场，比较差异"}
+      ],
+      "criticality": "low",
+      "methodology_tag": "solver_strategy"
+    },
+    {
+      "factor": "s_parameter_for_tissue_characterization",
+      "judgment": "S11（反射系数）可有效区分健康皮肤和肿瘤组织——反射越强（S11 绝对值越小）说明含水量越高",
+      "evidence_original": "Probe only: -29.4dB → Healthy: -9.83dB → Tumor: -8.97dB；肿瘤组织含水量高→介电常数大→反射增强",
+      "evidence_inferred": "S11 的差异（0.86dB）在工程上可作为检测窗口，但需考虑测量噪声和个体差异。该值是在近似材料属性下得到的，临床应用中真实差异可能不同",
+      "implication": "diagnostic_method: S-parameter 测量可作为非侵入式皮肤癌检测的物理基础",
+      "confidence": "high",
+      "applicability_condition": "基于介电常数差异的非侵入式组织检测",
+      "not_applicable_when": [
+        "肿瘤与健康组织的介电差异小于测量噪声（需评估 SNR）",
+        "深层肿瘤（超出毫米波穿透深度）",
+        "组织含水量受其他因素干扰（如炎症、水肿）",
+        "需要极高检测特异性的临床应用（S11 单一参数不够）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "深层检测", "suggestion": "降低频率（如 X 波段 10GHz）增加穿透深度，但空间分辨率下降"},
+        {"scenario": "提高特异性", "suggestion": "使用多频点 S-parameter 谱或结合其他模态（超声、光声）"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "diagnostic_method"
+    }
+  ],
+
+  "reasoning_chain": [
+    "Step 1: 识别场景——毫米波皮肤癌诊断，涉及电磁波与生物组织的相互作用",
+    "Step 2: 物理域分解——电磁场（RF 频域）+ 生物传热（Pennes 时域）",
+    "Step 3: 几何策略——2D 轴对称简化（旋转对称），空气域+PML 模拟开放辐射",
+    "Step 4: 确定频率——35GHz Ka 波段（截止频率 ~29.3GHz），TE11 主模激励",
+    "Step 5: 材料——PTFE（εr=2.1）探针；皮肤从 Bioheat 材料库选取，用 Dielectric loss 模型表征介电损耗",
+    "Step 6: 电磁边界——PEC 波导壁 + 圆形 Port（1mW 功率）+ PML 吸收边界",
+    "Step 7: 传热初始条件——皮肤表面 T0=34°C（低于核心体温 37°C），启用 Thermal Damage (Arrhenius)",
+    "Step 8: 求解策略——先频域电磁场，再时域传热（单向耦合），只需一次频域求解",
+    "Step 9: 评估——S11 反射系数作为检测指标，温度变化 <0.06K 确认安全",
+    "Step 10: 结论——含水量差异导致 S11 可区分健康/肿瘤组织；低功率辐射安全"
+  ],
+
+  "bc_template": {
+    "physics_interface": {
+      "primary_em": "electromagnetic_waves_frequency_domain",
+      "secondary_thermal": "bioheat_transfer",
+      "coupling": "electromagnetic_heating",
+      "study_type": "frequency_transient_one_way"
+    },
+    "boundary_conditions": [
+      {
+        "boundary": "waveguide_walls",
+        "physics": "electromagnetic_waves",
+        "type": "perfect_electric_conductor",
+        "parameters": {},
+        "rationale": "金属波导壁电导率足够高，假设无损耗"
+      },
+      {
+        "boundary": "port_excitation",
+        "physics": "electromagnetic_waves",
+        "type": "circular_port",
+        "parameters": {
+          "type": "TE11",
+          "power": { "value": 1, "unit": "mW" },
+          "slit_condition": true
+        },
+        "rationale": "激励 TE11 主模，1mW 低功率确保安全"
+      },
+      {
+        "boundary": "outer_air_domain",
+        "physics": "electromagnetic_waves",
+        "type": "pml",
+        "parameters": {},
+        "rationale": "PML 吸收向外辐射的电磁波，防止反射污染"
+      },
+      {
+        "boundary": "exterior_boundaries",
+        "physics": "bioheat_transfer",
+        "type": "thermal_insulation",
+        "parameters": {},
+        "rationale": "能量极低，外部热通量可忽略"
+      }
+    ],
+    "initial_conditions": [
+      {
+        "domain": "skin",
+        "physics": "bioheat_transfer",
+        "type": "temperature",
+        "parameters": {
+          "T": { "value": 34, "unit": "degC" }
+        },
+        "rationale": "皮肤表面温度低于核心体温"
+      }
+    ],
+    "material_assignments": {
+      "skin": "Bioheat > Skin — 预定义材料库 (k=0.37 W/(m·K), ρ=1109 kg/m³, Cp=3391 J/(kg·K))",
+      "skin_tumor": "基于 Skin 复制，修改复介电常数虚部（更高介电损耗）",
+      "ptfe_probe": "εr=2.1",
+      "air": "Built-in > Air"
+    }
+  },
+
+  "result_features": {
+    "s_parameters": {
+      "probe_only": "-29.4 dB",
+      "healthy_skin": "-9.83 dB",
+      "skin_with_tumor": "-8.97 dB"
+    },
+    "temperature_rise": "< 0.06 K after 10 min",
+    "necrotic_tissue_fraction": "可忽略（接近 0）",
+    "s11_difference_healthy_vs_tumor": "0.86 dB"
+  },
+
+  "cross_references": {
+    "related_cases": ["tumor_ablation_001"],
+    "shared_principles": [
+      "Pennes bioheat equation",
+      "Arrhenius thermal damage",
+      "Electromagnetic-thermal coupling"
+    ],
+    "key_differences_from_tumor_ablation": [
+      "初始温度 34°C vs 37°C（皮肤 vs 核心组织）",
+      "极低功率（1mW vs 22V 电热消融）",
+      "主要关注 S-parameter 而非温度分布",
+      "包含 RF 远场辐射分析"
+    ],
+    "applicable_to_scenarios": [
+      "皮肤组织传热",
+      "非侵入式检测/诊断",
+      "低功率射频安全性评估",
+      "毫米波人体暴露"
+    ],
+    "limitations": [
+      "材料属性为近似值，精确应用需实测",
+      "皮肤仅分为两层（健康/肿瘤），未建模完整多层结构",
+      "2D 轴对称无法捕捉 3D 非对称效应",
+      "未考虑血流灌注的细节差异"
+    ]
+  }
+}
