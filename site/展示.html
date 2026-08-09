@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BC Agent — 项目总览</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232738;
+    --border: #2d3248;
+    --text: #e8eaf0;
+    --text2: #9498b0;
+    --accent: #6c8cff;
+    --accent2: #4fc9a0;
+    --accent3: #f5a14c;
+    --accent4: #f5717a;
+    --purple: #a78bfa;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    line-height: 1.7;
+    padding: 40px 20px;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 50px;
+    padding: 50px 30px;
+    background: linear-gradient(135deg, var(--surface) 0%, #141829 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(circle at 30% 50%, rgba(108,140,255,0.04) 0%, transparent 50%),
+                radial-gradient(circle at 70% 50%, rgba(79,201,160,0.03) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  .header h1 {
+    font-size: 40px;
+    font-weight: 700;
+    position: relative;
+    margin-bottom: 12px;
+  }
+  .header h1 span { background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header .tagline {
+    font-size: 17px;
+    color: var(--text2);
+    max-width: 700px;
+    margin: 0 auto;
+    position: relative;
+    line-height: 1.8;
+  }
+
+  /* Section */
+  .section { margin-bottom: 48px; }
+  .section-title {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-title .num {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+    background: var(--surface2);
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+  .chip-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 16px;
+    font-size: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+  }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .dot.blue { background: var(--accent); }
+  .dot.green { background: var(--accent2); }
+  .dot.orange { background: var(--accent3); }
+  .dot.pink { background: var(--accent4); }
+  .dot.purple { background: var(--purple); }
+
+  /* Block */
+  .block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .block-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: var(--accent);
+  }
+  .block p, .block li { font-size: 14px; color: var(--text2); line-height: 1.8; }
+  .block strong { color: var(--text); }
+  .block .highlight { color: var(--accent2); font-weight: 600; }
+  .block .warn { color: var(--accent3); font-weight: 600; }
+  .block .err { color: var(--accent4); font-weight: 600; }
+
+  /* Dialogue */
+  .dialogue { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .dialogue .row {
+    display: grid;
+    grid-template-columns: 60px 1fr 1fr;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .dialogue .row:last-child { border-bottom: none; }
+  .dialogue .row .num {
+    padding: 10px 12px;
+    color: var(--text2);
+    font-size: 11px;
+    text-align: center;
+    border-right: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .dialogue .row .who {
+    padding: 10px 14px;
+    font-weight: 600;
+    font-size: 12px;
+    border-right: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .dialogue .row .who.sys { color: var(--accent2); }
+  .dialogue .row .who.user { color: var(--accent); }
+  .dialogue .row .text {
+    padding: 10px 14px;
+    color: var(--text2);
+  }
+  .dialogue .row .text strong { color: var(--text); }
+  .dialogue .row .sys ~ .text { border-left-color: var(--accent2); }
+  .dialogue .row.highlight { background: rgba(79,201,160,0.04); }
+
+  /* Report */
+  .report {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .report .report-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent2);
+    text-align: center;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .report .line { padding: 2px 0; }
+  .report .indent { padding-left: 20px; }
+  .report .indent2 { padding-left: 40px; }
+  .report .label { color: var(--text2); }
+  .report .val { color: var(--text); }
+  .report .tag { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 11px; margin-right: 4px; }
+  .report .tag-ok { background: rgba(79,201,160,0.15); color: var(--accent2); }
+  .report .tag-warn { background: rgba(245,161,76,0.15); color: var(--accent3); }
+  .report .tag-miss { background: rgba(245,113,122,0.15); color: var(--accent4); }
+  .report .tag-ref { background: rgba(108,140,255,0.15); color: var(--accent); }
+
+  /* Steps Table */
+  .steps-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .steps-table th {
+    background: var(--surface2);
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .steps-table td {
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+  }
+  .steps-table td:first-child { color: var(--accent); font-weight: 600; }
+  .steps-table td:nth-child(2) { color: var(--text); }
+  .steps-table td:nth-child(3) { color: var(--text2); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+
+  /* Code */
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-family: 'JetBrains Mono', 'Cascadia Code', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--accent2);
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+  .code-block .comment { color: var(--text2); }
+  .code-block .keyword { color: var(--accent); }
+
+  /* Version compare */
+  .vc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin: 16px 0;
+  }
+  .vc-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+  }
+  .vc-card .vc-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .vc-card .vc-title.v1 { color: var(--accent); }
+  .vc-card .vc-title.v2 { color: var(--accent2); }
+  .vc-card .vc-q { font-size: 13px; color: var(--accent3); margin-bottom: 6px; }
+  .vc-card .vc-flow { font-size: 28px; margin: 8px 0; color: var(--text2); }
+  .vc-card .vc-desc { font-size: 12px; color: var(--text2); line-height: 1.7; }
+  .vc-card .vc-desc strong { color: var(--text); }
+
+  /* Divider */
+  .divider { height: 1px; background: var(--border); margin: 32px 0; }
+
+  @media (max-width: 700px) {
+    .dialogue .row { grid-template-columns: 40px 50px 1fr; }
+    .vc-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <h1><span>BC Agent</span></h1>
+    <div class="tagline">
+      有限元仿真中，边界条件（BC）设置是最依赖经验的环节<br>
+      用户需要理解物理模型、判断关键因子、匹配软件设置<br>
+      而现有案例库和 AI 工具都无法结构化地复用专家判断经验
+    </div>
+    <div class="chip-group" style="justify-content:center; margin-top: 16px;">
+      <span class="chip"><span class="dot blue"></span>v1.0 对话式 BC 设计</span>
+      <span class="chip"><span class="dot green"></span>v2.0 COMSOL 操作映射</span>
+      <span class="chip"><span class="dot orange"></span>v3.0 自动执行仿真</span>
+      <span class="chip"><span class="dot purple"></span>v4.0 自优化闭环</span>
+    </div>
+  </div>
+
+  <!-- Scene setup -->
+  <div class="section">
+    <div class="section-title"><span class="num">1</span>场景设定</div>
+    <div class="block" style="border-left: 3px solid var(--accent3);">
+      <p style="font-size: 16px; color: var(--text); font-weight: 500; margin-bottom: 8px;">
+        "45°C 的发热贴贴在皮肤上 3 分钟，皮下的温度会升到多少度？"
+      </p>
+      <p>这是一个真实的科研问题。要回答它，需要用 COMSOL 建一个仿真模型。但关键问题是——<strong>边界条件应该怎么设？</strong>设错了结果就不准。</p>
+      <p style="margin-top: 8px;">下面用这个场景展示 v1.0 和 v2.0 分别能做什么。你不需要懂仿真，只看"用户做了什么、系统输出了什么"。</p>
+    </div>
+  </div>
+
+  <!-- v1.0 Demo -->
+  <div class="section">
+    <div class="section-title"><span class="num" style="color: var(--accent); border-color: var(--accent);">v1</span>v1.0 使用展示：对话式 BC 设计</div>
+
+    <div class="block" style="border-left: 3px solid var(--accent); margin-bottom: 16px;">
+      <p><strong>用户打开系统，输入：</strong></p>
+      <div class="code-block">
+        "我要做皮肤热敷仿真，45°C 发热贴贴在皮肤上 3 分钟"
+      </div>
+      <p style="margin-top: 8px;">系统开始工作。以下是完整的对话过程：</p>
+    </div>
+
+    <div class="dialogue">
+      <div class="row">
+        <div class="num">1</div>
+        <div class="who sys">系统</div>
+        <div class="text">你的皮肤模型是几层结构？每层大概多厚？</div>
+      </div>
+      <div class="row">
+        <div class="num">2</div>
+        <div class="who user">用户</div>
+        <div class="text">三层：表皮 0.1mm，真皮 1.5mm，皮下组织 10mm</div>
+      </div>
+      <div class="row">
+        <div class="num">3</div>
+        <div class="who sys">系统</div>
+        <div class="text">热敷 3 分钟。案例库显示超过 2 分钟时血流对温度有显著影响。你要考虑血流吗？</div>
+      </div>
+      <div class="row">
+        <div class="num">4</div>
+        <div class="who user">用户</div>
+        <div class="text">不考虑，我就粗略估算一下</div>
+      </div>
+      <div class="row" style="background: rgba(245,161,76,0.06);">
+        <div class="num">5</div>
+        <div class="who sys" style="color: var(--accent3);">系统</div>
+        <div class="text"><span class="warn">⚠️</span> 需要注意：类似案例中血流对皮下 1-2mm 温度有约 1.5°C 影响。<br>你是用离体皮肤还是活体组织？</div>
+      </div>
+      <div class="row">
+        <div class="num">6</div>
+        <div class="who user">用户</div>
+        <div class="text">活体，但我只需要大概结果</div>
+      </div>
+      <div class="row">
+        <div class="num">7</div>
+        <div class="who sys">系统</div>
+        <div class="text">好的。最后一个问题：皮肤表面与环境的换热需要考虑吗？</div>
+      </div>
+      <div class="row">
+        <div class="num">8</div>
+        <div class="who user">用户</div>
+        <div class="text">暴露皮肤，考虑自然对流</div>
+      </div>
+      <div class="row" style="background: rgba(79,201,160,0.06);">
+        <div class="num">9</div>
+        <div class="who sys" style="color: var(--accent2);">系统 → 输出</div>
+        <div class="text">所有因子已覆盖。以下是 BC 设计方案：</div>
+      </div>
+    </div>
+
+    <!-- Report -->
+    <div class="report" style="margin-top: 16px;">
+      <div class="report-title">BC 设计方案报告</div>
+
+      <div class="line"><span class="label">物理接口:</span> <span class="val">Heat Transfer in Solids</span></div>
+      <div class="line indent"><span class="tag tag-warn">⚠</span> 非 Bioheat（用户选择忽略血流）— 可能导致温度高估 ~1.5°C</div>
+
+      <div class="line" style="margin-top: 10px;"><span class="label">边界条件:</span></div>
+      <div class="line indent"><span class="val">顶面</span>（发热贴接触面）</div>
+      <div class="line indent2">热通量 <span class="val">q₀ = 5000 W/m²</span> <span class="tag tag-ref">📎 tumor_ablation_001</span></div>
+      <div class="line indent"><span class="val">底面</span>（皮下组织底部）</div>
+      <div class="line indent2">固定温度 <span class="val">T₀ = 37°C</span> <span class="tag tag-ok">✅ 域深度 10mm >> 3mm 影响半径</span></div>
+      <div class="line indent"><span class="val">暴露表面</span></div>
+      <div class="line indent2">对流换热 <span class="val">h = 10 W/(m²·K)</span> <span class="tag tag-ok">✅ 自然对流范围 2-25</span></div>
+
+      <div class="line" style="margin-top: 10px;"><span class="label">假设清单:</span></div>
+      <div class="line indent"><span class="tag tag-ok">✅</span> 几何 3 层 0.1/1.5/10mm</div>
+      <div class="line indent"><span class="tag tag-warn">⚠️</span> 血流忽略（用户选择，温度可能高估）</div>
+      <div class="line indent"><span class="tag tag-ok">✅</span> 环境自然对流 h=10</div>
+      <div class="line indent"><span class="tag tag-miss">❌</span> 辐射未讨论（&lt;60°C 可忽略，合理）</div>
+
+      <div class="line" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);">
+        <span class="label">可信度:</span>
+        <span class="tag tag-ok">✅ 案例库匹配</span>
+        <span class="tag tag-warn">⚠ 推测</span>
+        <span class="tag tag-miss">❌ 需用户验证</span>
+      </div>
+    </div>
+
+    <div class="block" style="margin-top: 12px; border-left: 3px solid var(--accent);">
+      <p><span class="highlight">用户拿到这份报告后知道：</span>该用什么物理接口、每个边界设什么值、<strong>为什么</strong>这么设、哪部分可能有风险。</p>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- v2.0 Demo -->
+  <div class="section">
+    <div class="section-title"><span class="num" style="color: var(--accent2); border-color: var(--accent2);">v2</span>v2.0 使用展示：COMSOL 操作指引</div>
+
+    <div class="block" style="border-left: 3px solid var(--accent2);">
+      <p>用户在 v1.0 拿到了 BC 设计方案，但可能不知道在 COMSOL 里怎么操作。</p>
+      <p>v2.0 在 v1.0 的基础上，额外告诉用户：</p>
+    </div>
+
+    <table class="steps-table">
+      <tr><th>步骤</th><th>在 COMSOL 里做什么</th><th>在哪里操作</th></tr>
+      <tr><td>1</td><td>新建 3D 模型</td><td>File → New → Model Wizard → 3D</td></tr>
+      <tr><td>2</td><td>添加物理接口</td><td>Physics → 选择 Heat Transfer in Solids → Add</td></tr>
+      <tr><td>3</td><td>建三层几何</td><td>Geometry → 三个堆叠方块，0.1/1.5/10mm</td></tr>
+      <tr><td>4</td><td>设顶面热通量</td><td>右键 Physics → Boundaries → 顶面 → Heat Flux → q₀=5000 W/m²</td></tr>
+      <tr><td>5</td><td>设底面固定温度</td><td>右键 Physics → Boundaries → 底面 → Temperature → T₀=37°C</td></tr>
+      <tr><td>6</td><td>设暴露面对流</td><td>右键 Physics → Boundaries → 暴露面 → Convective Heat Flux → h=10, T_ext=25</td></tr>
+      <tr><td>7</td><td>网格设置与求解</td><td>系统也会给出建议（略）</td></tr>
+    </table>
+
+    <div class="block" style="margin-top: 16px;">
+      <p>或者直接生成一段 <strong>COMSOL Java 脚本</strong>，粘贴进去自动执行：</p>
+      <div class="code-block">
+        <span class="comment">// 自动生成的 COMSOL Java 脚本片段</span><br>
+        model.physics("ht").feature("temp1").set("T0", "37[degC]");<br>
+        model.physics("ht").feature("hf1").set("q0", "5000[W/m^2]");<br>
+        model.study("std1").feature("time").set("t", "range(0,30,180)");
+      </div>
+    </div>
+
+    <div class="block" style="border-left: 3px solid var(--accent2);">
+      <p><span class="highlight">用户拿到 v2.0 的输出后：</span>不需要自己在 COMSOL 里找菜单，照着步骤做或粘贴脚本就行。</p>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Version Compare -->
+  <div class="section">
+    <div class="section-title"><span class="num">2</span>两个版本的分工</div>
+    <div class="vc-grid">
+      <div class="vc-card">
+        <div class="vc-title v1">v1.0</div>
+        <div class="vc-q">回答："设什么？为什么？"</div>
+        <div class="vc-flow">用户 → 追问 → 检索 → 输出</div>
+        <div class="vc-desc">
+          <strong>输入：</strong>"45°C 发热贴贴 3 分钟"<br>
+          <strong>输出：</strong>BC 设计方案（物理接口 + 参数 + 引用来源）
+        </div>
+      </div>
+      <div class="vc-card">
+        <div class="vc-title v2">v2.0</div>
+        <div class="vc-q">回答："在哪里设？怎么设？"</div>
+        <div class="vc-flow">v1.0 输出 → 映射到 COMSOL → 步骤 + 脚本</div>
+        <div class="vc-desc">
+          <strong>输入：</strong>v1.0 的 BC 设计方案<br>
+          <strong>输出：</strong>COMSOL 菜单路径 + 参数填写位置 + Java 脚本
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Four versions -->
+  <div class="section">
+    <div class="section-title"><span class="num">3</span>四个版本的预期功能</div>
+
+    <div class="block" style="border-left: 3px solid var(--accent);">
+      <div class="block-title" style="color: var(--accent);">v1.0</div>
+      <p>用户在自然语言描述物理模型后，Agent 主动发现缺失的物理因子、追问补全、从案例库检索专家判断链，最终输出带引用来源和风险标注的 BC 设计方案。</p>
+    </div>
+
+    <div class="block" style="border-left: 3px solid var(--accent2);">
+      <div class="block-title" style="color: var(--accent2);">v2.0</div>
+      <p>Agent 进一步理解 COMSOL 软件的操作逻辑，将 BC 设计方案映射为具体的菜单路径、参数填写位置和 Java 脚本，用户拿到即可在 COMSOL 中执行。</p>
+    </div>
+
+    <div class="block" style="border-left: 3px solid var(--accent3);">
+      <div class="block-title" style="color: var(--accent3);">v3.0</div>
+      <p>Agent 对接现有开源 COMSOL MCP Server，将操作步骤自动转化为建几何、设参数、求解等工具调用序列，实现从模型描述到仿真结果的全自动执行。</p>
+    </div>
+
+    <div class="block" style="border-left: 3px solid var(--purple);">
+      <div class="block-title" style="color: var(--purple);">v4.0</div>
+      <p>Agent 提取仿真结果后对比预期目标，若偏差超出阈值则自动调整参数重新求解，形成"假设→执行→校验→修正"的闭环迭代，直到收敛。</p>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Status Quo -->
+  <div class="section">
+    <div class="section-title"><span class="num">4</span>没有这个项目，用户怎么做的</div>
+
+    <div class="block" style="border-left: 3px solid var(--accent4);">
+      <p><span class="err">现状：</span>用户读文献或案例 PDF，凭自己的物理理解手动判断应该设什么边界条件，再到 COMSOL 里找菜单、填参数、反复试错——每一步都依赖个人经验，遗漏一个关键因子就可能导致仿真失败或结果不可信。</p>
+    </div>
+
+    <div class="block" style="border-left: 3px solid var(--accent2);">
+      <p><span class="highlight">我们的项目解决：</span></p>
+      <p><strong>v1.0</strong> 帮用户想全物理因子、给出带引用链的 BC 设计（<span class="highlight">不遗漏</span>）</p>
+      <p><strong>v2.0</strong> 告诉用户在哪里设、怎么设（<span class="highlight">不迷茫</span>）</p>
+      <p><strong>v3.0 + v4.0</strong> 自动执行仿真并自我优化（<span class="highlight">不反复试错</span>）</p>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Architecture -->
+  <div class="section">
+    <div class="section-title"><span class="num">5</span>项目架构</div>
+    <div class="block" style="overflow-x: auto;">
+      <pre style="font-size: 12px; line-height: 1.5; color: var(--text2); font-family: 'JetBrains Mono', monospace;">
+┌─────────────────────────────────────────────────────────────────┐
+│                          用 户 层                                │
+│              自然语言描述 ← → 多轮对话追问                       │
+│              输出: BC设计方案 / 操作步骤 / 仿真结果              │
+└──────────────────────────────┬──────────────────────────────────┘
+                               │
+┌──────────────────────────────┴──────────────────────────────────┐
+│                     Agent 循环 (ReAct)                          │
+│                                                                │
+│  ┌──────────┐   ┌────────────────────────────────────────┐     │
+│  │ 状态      │   │          LLM 推理引擎                  │     │
+│  │ 管理器    │◄──┤  (Brain + Scaffold + 多轮状态管理)     │     │
+│  │          │   └──────┬──────────┬──────────┬──────────┘     │
+│  │ known    │          │          │          │                │
+│  │ missing  │   ┌──────┴──┐ ┌────┴────┐ ┌───┴────────┐      │
+│  │ choices  │   │ 案例     │ │ 否定     │ │ 物理       │      │
+│  │ stage    │   │ 判断     │ │ 知识     │ │ 公式       │      │
+│  └──────────┘   │ 检索     │ │ 预警     │ │ 校验       │      │
+│                 └────┬─────┘ └────┬────┘ └────┬───────┘      │
+└──────────────────────┼────────────┼────────────┼──────────────┘
+                       │            │            │
+┌──────────────────────┼────────────┼────────────┼──────────────┐
+│               知 识 库 三 层 结 构                             │
+│                       │            │            │             │
+│  ┌────────────────────┴──┐  ┌──────┴────────┐  │             │
+│  │   案例判断层 (经验)    │  │  否定知识索引  │  │             │
+│  │   COMSOL 案例判断链   │  │  (常见错误)   │  │             │
+│  └───────────────────────┘  └───────────────┘  │             │
+│                                                 │             │
+│  ┌──────────────────────────────────────────────┴─────────┐   │
+│  │   物理公式层 (第一性原理)                                │   │
+│  │   COMSOL 各接口/边界的 PDE 公式 + 无量纲数判据           │   │
+│  │   案例库覆盖不到时的兜底路径                              │   │
+│  └────────────────────────────────────────────────────────┘   │
+└────────────────────────────────────────────────────────────────┘
+                       │
+┌──────────────────────┴─────────────────────────────────────────┐
+│                   扩 展 层 (v2.0+)                             │
+│                                                                │
+│  ┌─────────────────┐   ┌─────────────────────────────────┐    │
+│  │ Modeling        │   │ MCP Client (v3.0)               │    │
+│  │ Instructions    │   │ 对接 COMSOL MCP Server           │    │
+│  │ 结构化→软件映射  │   │ 自动执行建几何/设参数/求解       │    │
+│  └─────────────────┘   └─────────────────────────────────┘    │
+│                                                                │
+│  ┌─────────────────┐                                          │
+│  │ 结果校验闭环(v4.0)│                                         │
+│  │ 仿真结果→对比→调整→重跑                                    │
+│  └─────────────────┘                                          │
+└────────────────────────────────────────────────────────────────┘</pre>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Footer -->
+  <div class="section" style="text-align: center; color: var(--text2); font-size: 13px;">
+    <p>BC Agent — COMSOL 边界条件设置智能体</p>
+    <p style="margin-top: 4px; font-size: 12px;">v1.0 开发中 · v2.0-v4.0 规划</p>
+  </div>
+
+</div>
+</body>
+</html>

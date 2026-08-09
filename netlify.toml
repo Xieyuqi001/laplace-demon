@@ -1,0 +1,10 @@
+[build]
+  publish = "site"
+
+[dev]
+  autoLaunch = false
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

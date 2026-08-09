@@ -20,9 +20,20 @@ Thumbs.db
 # config.py 作为模板保留在仓库中，请填入自己的 Key 后使用
 src/agent/config_local.py
 
+# 环境变量文件 — 存放 API Key，绝不提交
+.env
+.env.*
+!.env.example
+
 # 下载的 PDF 原始文件较大，不进版本控制
-docs/heat_transfer/**/*.pdf
+docs/**/*.pdf
+
+# COMSOL 模型文件较大，可重新生成，不进版本控制
+mph/*.mph
 
 # 临时文件
 *.tmp
 *.bak
+
+# Local Netlify folder
+.netlify
