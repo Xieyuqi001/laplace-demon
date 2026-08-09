@@ -1,0 +1,380 @@
+{
+  "case_id": "busbar_joule_heating_001",
+  "source": {
+    "application_library_path": "COMSOL_Multiphysics/Applications/ACDC_Module/Joule_Heating/busbar_joule_heating.mph",
+    "pdf_document": "knowledge_base/refs/busbar_joule_heating_application_notes.pdf",
+    "reference": "COMSOL Application Library > AC/DC Module > Joule Heating > Busbar Joule Heating. 详见 COMSOL 官方模型库案例 'busbar_joule_heating'。"
+  },
+  "scene_tags": {
+    "physics_domain": "electromagnetics",
+    "sub_domain": "joule_heating",
+    "coupling": "全耦合（电-热双向）",
+    "geometry_type": "extruded_2d_with_holes",
+    "dimension": "3D",
+    "study_type": "stationary_parametric_sweep",
+    "application": "busbar_design"
+  },
+  "expert_judgments": [
+    {
+      "factor": "terminal_type_for_DC_current",
+      "judgment": "在 DC 汇流排焦耳热问题中，电流入口应使用 'ElectricPotential' 边界条件并指定电势值，或使用 'Terminal' 边界条件并设置 'Current' 类型（指定总电流）。实际工程中更推荐 Terminal（Current type），因为已知量通常是总电流（~100 A）而非电压。Terminal 节点自动计算所需的电势分布，并给出收敛后的端电压作为后处理量。如果使用 ElectricPotential 直接指定电压，则需要通过参数扫描反推电流，效率较低。",
+      "evidence_original": "COMSOL Application Library 案例中 busbar 的终端设置为 Terminal 节点，type = 'Current'，I0 = I_applied（参数化）。",
+      "evidence_inferred": "Terminal 节点是 COMSOL AC/DC 模块中用于定义激励的标准化方式；ElectricPotential 更适合已知电势分布的场景（如接触电位差）。对于已知总电流的工程场景，Terminal 更自然且支持多物理场耦合时的 Jacobian 一致性。",
+      "implication": "使用 Terminal (Current) 可以参数化扫描电流值，直接得到温升-电流关系，无需手动迭代求解电压。",
+      "confidence": "high",
+      "applicability_condition": "已知导体的总电流或总功率注入量。",
+      "not_applicable_when": [
+        "问题中已知的是电势差而非总电流（如连接固定电压源）",
+        "需要模拟电化学界面处的局部电位分布"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "已知导体两端电压差",
+          "suggestion": "使用 ElectricPotential 边界条件在两端分别设置 V=V0 和 V=0，直接定义电势梯度。"
+        },
+        {
+          "scenario": "需要模拟电流与电压双参数扫描",
+          "suggestion": "在 Terminal 中切换 Current/Voltage/Power 类型并在参数化扫描中组合使用。"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "excitation_selection"
+    },
+    {
+      "factor": "ground_reference_placement",
+      "judgment": "汇流排的电流出口端必须设置 Ground（接地）边界条件，电位强制为 0。Ground 是电流回流的参考点，在 DC 传导问题中不可或缺——没有 Ground 则电位无参考，电场方程无唯一解。对于 multi-terminal 构型（如三相汇流排），每个电流入口需配一个 Terminal 节点，但所有出口共用一个 Ground 即可。Ground 通常无需额外设置参数，默认 V=0。",
+      "evidence_original": "COMSOL 案例中将 busbar 的一端面设为 Ground，其余外部边界设为 Electric Insulation。",
+      "evidence_inferred": "从物理上，DC 传导问题中电流必须形成闭合回路；从数值上，Poisson 方程（∇·(σ∇V)=0）在没有 Dirichlet 边界时解不唯一。Ground 提供了唯一的电位参考点。",
+      "implication": "建模时必须确保至少一个面设为 Ground。如果漏设，求解器会报错 'Singular matrix' 或解不收敛。多个出口端同时接地并不矛盾，可以都设为 Ground。",
+      "confidence": "high",
+      "applicability_condition": "任何 DC 电流传导问题，只要涉及稳态电流注入。",
+      "not_applicable_when": [
+        "电磁波/高频问题（使用不同边界条件）",
+        "仅求解电场无电流注入的静电问题（此时使用 Zero Charge 或 Ground 取决于问题表述）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "浮地/孤立的导体",
+          "suggestion": "可以不给 Ground，但需要至少一个 Terminal 节点定义电流，并配合 Floating Potential 或使用 'Suspected Terminal' 的 floating 设置。"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_necessity"
+    },
+    {
+      "factor": "electric_insulation_default_handling",
+      "judgment": "除 Terminal 和 Ground 以外的所有导体外表面应设为 Electric Insulation（电绝缘），即 n·J = 0。在 COMSOL 中，Electric Currents 接口的默认边界条件是 Electric Insulation，因此显式设置在大多数情况下可以省略。但在以下情况中必须显式检查：① 存在与其他导体的接触面但未定义接触；② 模型从 CAD 导入时边界选择不完整；③ 多物理场耦合中电边界被其他物理场覆盖。建议在模型开发阶段显式添加 Electric Insulation 到所有非终端/接地边界，以确保模型文档完整性。",
+      "evidence_original": "COMSOL 案例中手动添加了 Electric Insulation 到 busbar 侧面；Electric Currents 接口默认所有外部边界为 Electric Insulation。",
+      "evidence_inferred": "默认边界条件在 COMSOL 中是有层级覆盖的：下层物理场节点覆盖默认。如果某个面无意中被其他物理场的边界条件覆盖，可能造成电流泄漏。显式添加可以提高建模的确定性和可调试性。",
+      "implication": "建议在模型中显式添加 Electric Insulation 边界条件，覆盖所有电学无通量边界，而非依赖默认设置。",
+      "confidence": "medium",
+      "applicability_condition": "任何电流传导模型建模阶段，或模型需要文档化/复盘/交接时。",
+      "not_applicable_when": [
+        "快速原型验证阶段，依赖默认设置可以接受",
+        "模型已经过验证且不会反复修改"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要手动确认所有边界类型",
+          "suggestion": "在完成几何选择后，使用 Model Builder 中的 'Show Boundary Condition' 视图检查所有边界的颜色标记。"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "boundary_condition_explicitness"
+    },
+    {
+      "factor": "convective_heat_flux_approximation",
+      "judgment": "汇流排在空气中的自然对流应采用 Convective Heat Flux 边界条件，传热系数 h 的取值范围为 5-10 W/(m^2·K)，这是垂直表面在静止空气中的典型值。精确值取决于表面朝向（垂直/水平上表面/水平下表面）和温升幅度。如果汇流排温升目标为 <30 K，建议分两种情形：保守设计取 h=5（估算更低散热量，结果偏安全），严格评估则按 ASHRAE 或 Incropera 关联式计算各表面 h。更精确的做法是使用 COMSOL 的 'Heat Transfer with Surface-to-Ambient Radiation' 耦合自然对流关联式，或耦合 CFD 模块求解层流自然对流。但在汇流排初步设计阶段，恒定 h 值足够。",
+      "evidence_original": "COMSOL 案例中使用 Convective Heat Flux，h = 5 W/(m^2·K)。传热学经典教材（Incropera, Bergman）中自然对流关联式：竖板 h≈3-12 W/(m^2·K)，水平板 h≈2-15 W/(m^2·K)。",
+      "evidence_inferred": "自然对流系数不是材料常数，而是温升、表面几何和流体物性的函数。在工程简化中取恒定值是行业惯例，但应通过参数化扫描确认 h 不确定性对温升的影响。如果温升对 h 敏感（ΔT 变化 > 10%），则建议引入更精确的对流模型。",
+      "implication": "自然对流系数 h 的选取直接影响温升预测值，建议在参数扫描中将 h 作为辅助扫描参数或进行敏感性分析。",
+      "confidence": "high",
+      "applicability_condition": "在空气中自然冷却的固体表面，温升范围 10-50 K。",
+      "not_applicable_when": [
+        "强制对流冷却（此时 h 可高至 10-100 W/(m^2·K)）",
+        "液体冷却或浸没式冷却",
+        "真空环境（无对流散热）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要更精确的对流模型",
+          "suggestion": "使用 COMSOL 的 'Heat Transfer Module' 中 'Convective Heat Flux' 关联式选项（如 Laminar Vertical Plate、Horizontal Plate 关联式），或耦合 CFD 求解自然对流。"
+        },
+        {
+          "scenario": "高温升（>50 K）或大尺度几何",
+          "suggestion": "必须考虑辐射散热（Surface-to-Ambient Radiation 边界条件），并耦合湍流自然对流模型。"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "heat_transfer_boundary_estimation"
+    },
+    {
+      "factor": "thermal_insulation_and_symmetry",
+      "judgment": "除对流散热面以外的所有汇流排表面应设为 Thermal Insulation（热绝缘），即 n·q = 0。这和电绝缘类似：COMSOL 的 Heat Transfer in Solids 接口中默认的边界条件是 Thermal Insulation。但需要注意：如果汇流排的安装底座是导热材料（如铝板散热器），则接触面不能设为 Thermal Insulation，而应设为 Temperature（已知温度）或 Heat Flux（接触热导模型）。对于对称面建模的情况，对称面本身应保持 Thermal Insulation——这既是热力学对称条件的要求，也是数值上保留对称缩减模型的必要条件。",
+      "evidence_original": "COMSOL 案例中非散热面均设为 Thermal Insulation；COMSOL 文档中明确 Thermal Insulation 对应绝热对称面 Neumann 条件。",
+      "evidence_inferred": "Thermal Insulation 是热传导方程的自然边界条件（齐次 Neumann），对应于无热通量。对称缩减模型的核心假设就是对称面两侧物理场对称，这在热场中意味着对称面法向热通量为 0。因此对称面自动满足 Thermal Insulation，但仍建议显式标记。",
+      "implication": "使用对称缩减模型时，对称面的 Thermal Insulation 是自动满足的，但仍需在模型中显式添加，以确保与非对称边界区分。",
+      "confidence": "high",
+      "applicability_condition": "所有非对流/非已知温度/非热源的热边界。",
+      "not_applicable_when": [
+        "导热安装底座接触面（需设置接触热导或指定温度）",
+        "与其它固体接触的热传导面"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "汇流排安装在散热器上",
+          "suggestion": "接触面使用 Heat Flux 并设置等效接触热导率，或简化为固定温度边界（若散热器恒温）。"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "heat_transfer_boundary_completeness"
+    },
+    {
+      "factor": "joule_heating_multiphysics_coupling",
+      "judgment": "焦耳热耦合是 COMSOL 中电-热双向耦合的典型范例。Multiphysics 节点自动添加 'Joule Heating' 耦合特征，将电场的焦耳热 Q = J·E = σ|∇V|^2 作为热源项耦合到传热方程中；同时，电导率 σ(T) 的温度相关性将温度场反馈到电场方程中（σ = σ₀ / [1 + α(T - T₀)]）。这种双向耦合在稳态求解中需要 'Fully Coupled' 求解器——即在同一迭代步中同时求解电和热自由度的 Jacobian 矩阵。COMSOL 默认的 'Stationary' 求解器会自动检测耦合并启用 Fully Coupled 或 Segregated 求解策略；但对于大模型或强非线性（如 σ 随 T 剧烈变化），推荐手动切换为 Segregated 求解器并先用一两个迭代步预热。",
+      "evidence_original": "COMSOL 案例中 Multiphysics 节点自动添加 'Joule Heating' 耦合特征，求解器设置为 Fully Coupled。",
+      "evidence_inferred": "Fully Coupled 求解器对所有耦合变量同时求解 Newton 步，收敛性好但每次迭代的矩阵规模大。Segregated 求解器交替求解每个物理场，每次更新一个耦合变量，内存占用小但对强耦合问题可能收敛慢。汇流排的 σ(T) 变化在 < 30 K 升温幅度内的变化 < 10%，耦合强度中等，两种求解器均可。",
+      "implication": "对于温升 < 30 K 的汇流排问题，COMSOL 默认的 Fully Coupled 求解器可以可靠收敛；若模型自由度数 > 50 万，可考虑 Segregated 求解以节省内存。",
+      "confidence": "high",
+      "applicability_condition": "所有电-热耦合的稳态模拟问题。",
+      "not_applicable_when": [
+        "弱耦合场景（如微加热，温升 < 1 K），可依次求解电然后热（单向耦合）",
+        "瞬态问题（需要 Time-Dependent 求解器）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "大模型（自由度 > 100 万）",
+          "suggestion": "使用 Segregated 求解器，组 1 求解 ec.V 和 ec.J（电场），组 2 求解 ht.T（温度场），先运行 2-3 个 Segregated 迭代步再切换到 Fully Coupled。"
+        },
+        {
+          "scenario": "弱耦合温升验证",
+          "suggestion": "先求解纯电场（ec 接口）得到 J 分布，然后将 J 作为已知热源导入 Heat Transfer 接口，使用 'Heat Source' 边界条件 Q = J·E/σ 手动设置，避免耦合求解的开销。"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "multiphysics_coupling_strategy"
+    },
+    {
+      "factor": "mesh_resolution_for_joule_heating",
+      "judgment": "DC 汇流排的焦耳热问题不存在趋肤效应（DC 下电流密度分布均匀），因此无需对表面进行边界层网格加密。但对几何特征如倒角、开孔、急转弯处需要局部细化网格，因为这些位置的电流线弯曲会产生局部电流密度集中（电流拥挤效应），进而导致局部热点。建议在几何特征附近使用 Free Tetrahedral 网格的最小尺寸 ≤ 特征尺寸的 1/5，并在细化区域进行网格无关性验证——以局部最高温度的变化 < 1 K 作为网格收敛判据。",
+      "evidence_original": "COMSOL 案例中使用 Free Tetrahedral 网格，特征区域（弯曲和孔边）手动细化；COMSOL 手册指出 DC 问题无需 skin mesh。",
+      "evidence_inferred": "电流拥挤效应的特征长度是几何曲率半径而非趋肤深度。在汇流排弯角处，电流线从直线过渡到弯曲，等势面密集形成局部高电场，焦耳热 Q ∝ |∇V|² 呈平方放大，因此网格细化应优先于热点可能区域。",
+      "implication": "无需边界层网格，但需要在几何突变区域（弯角、孔边）局部加密，并进行网格无关性验证。",
+      "confidence": "high",
+      "applicability_condition": "DC 或低频（趋肤深度 >> 几何尺寸）的电流传导问题。",
+      "not_applicable_when": [
+        "AC 高频（趋肤深度 < 几何特征尺寸，需边界层网格捕捉表面电流）",
+        "高频感应加热（完全不同的网格策略）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "AC 汇流排（工频 50/60 Hz）",
+          "suggestion": "趋肤深度 ≈ 8.5 mm（铜，60 Hz），若汇流排厚度 > 5 mm 则需边界层网格（至少 3 层棱柱网格在表面）。"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "mesh_strategy"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ec",
+        "comsol_interface": "ElectricCurrents",
+        "domain": "electromagnetics",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Terminal",
+            "parameters": {
+              "type": "Current",
+              "I0": "I_applied",
+              "name": "terminal_1"
+            },
+            "selection": "电流入口端面",
+            "notes": "使用参数 I_applied 进行扫描；type 也可切换为 'Voltage' 或 'Power'。"
+          },
+          {
+            "feature_name": "Ground",
+            "parameters": {},
+            "selection": "电流出口端面",
+            "notes": "电位零点；多出口可共用 Ground。"
+          },
+          {
+            "feature_name": "ElectricInsulation",
+            "parameters": {},
+            "selection": "所有非终端、非接地的外表面",
+            "notes": "n·J = 0；EC 接口默认值，但推荐显式添加。"
+          }
+        ]
+      },
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransferInSolids",
+        "domain": "thermal",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "ConvectiveHeatFlux",
+            "parameters": {
+              "heat_transfer_coefficient": {
+                "value": "h_conv",
+                "unit": "W/(m^2*K)"
+              },
+              "external_temperature": {
+                "value": "T_amb",
+                "unit": "K"
+              }
+            },
+            "selection": "暴露在空气中的外表面（非安装接触面）",
+            "notes": "h_conv 建议范围为 5-10 W/(m^2·K)；T_amb 通常 = 293.15 K。"
+          },
+          {
+            "feature_name": "ThermalInsulation",
+            "parameters": {},
+            "selection": "安装接触面（如果接触导热忽略）或对称面",
+            "notes": "n·q = 0；HT 接口默认值。"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "tag": "jh",
+        "comsol_interface": "JouleHeating",
+        "multiphysics_node": "Joule Heating",
+        "source_interface": "ec",
+        "target_interface": "ht",
+        "coupling_type": "bidirectional",
+        "parameters": {
+          "Q_source": "ec.Qrh (Joule heat, W/m^3)",
+          "sigma_feedback": "ht.sigma(T) or ec.sigma(T) coupling"
+        },
+        "notes": "全耦合；JouleHeating 节点自动处理 Q = J·E 作为热源，以及 σ(T) 反馈到电导率。"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver": "Fully Coupled (default)",
+      "parametric_sweep": {
+        "parameters": [
+          {
+            "name": "busbar_width",
+            "unit": "mm",
+            "range": "10:5:50"
+          },
+          {
+            "name": "busbar_length",
+            "unit": "mm",
+            "range": "100:50:500"
+          },
+          {
+            "name": "I_applied",
+            "unit": "A",
+            "range": "50:25:200"
+          }
+        ],
+        "sweep_type": "all_combinations"
+      },
+      "tolerance": 0.001,
+      "max_iterations": 50
+    }
+  },
+  "key_parameters": {
+    "geometry": {
+      "description": "铜制汇流排几何",
+      "parameters": {
+        "width": {"value": "W", "unit": "mm", "default": 20, "sweep": "10:5:50"},
+        "thickness": {"value": "t", "unit": "mm", "default": 5, "notes": "固定值，未参与扫描"},
+        "length": {"value": "L", "unit": "mm", "default": 300, "sweep": "100:50:500"},
+        "hole_diameter": {"value": "d_hole", "unit": "mm", "default": 6, "notes": "安装孔，固定值"}
+      }
+    },
+    "material": {
+      "name": "Copper (bulk)",
+      "electrical_conductivity": {
+        "value": 6e7,
+        "unit": "S/m",
+        "temperature_dependence": "sigma(T) = sigma_0 / (1 + alpha*(T - T0))",
+        "alpha": 0.0039,
+        "T0": 293.15
+      },
+      "thermal_conductivity": {
+        "value": 400,
+        "unit": "W/(m*K)"
+      },
+      "density": {
+        "value": 8960,
+        "unit": "kg/m^3"
+      },
+      "heat_capacity": {
+        "value": 385,
+        "unit": "J/(kg*K)"
+      }
+    },
+    "electrical_excitation": {
+      "current": {"value": "I_applied", "unit": "A", "default": 100, "sweep": "50:25:200"},
+      "terminal_type": "Current"
+    },
+    "thermal_boundary": {
+      "convection_coefficient": {"value": "h_conv", "unit": "W/(m^2*K)", "default": 5, "sweep": "5:2.5:10"},
+      "ambient_temperature": {"value": "T_amb", "unit": "K", "default": 293.15},
+      "emissivity": {"value": 0.5, "unit": "1", "notes": "氧化铜表面，若后续加入辐射"}
+    },
+    "target_specification": {
+      "max_temperature_rise": {"value": 30, "unit": "K", "notes": "设计约束"},
+      "evaluation_criteria": "T_max - T_amb <= 30 K, 所有扫描组合"
+    }
+  },
+  "results_summary": {
+    "primary_observables": [
+      "T_max: 汇流排最高温度 (K) - 评估温升是否 < 30 K",
+      "V_terminal: 端电压 (V) - 评估压降",
+      "I_total: 总电流 (A) - 验证输入一致性",
+      "Q_total: 总焦耳热 (W) - 能量平衡验证"
+    ],
+    "expected_trends": [
+      "宽度增加 → 截面积增大 → 电阻减小 → 焦耳热降低 → 温升降低",
+      "长度增加 → 总电阻增大 → 焦耳热升高 → 温升升高",
+      "电流增大 → Q ∝ I² → 温升呈非线性增加",
+      "h 增大 → 散热增强 → 温升降低（影响幅度在低 h 时更显著）"
+    ],
+    "validation_criteria": {
+      "energy_balance": "总焦耳热 ≈ 表面对流散热量 + 安装面导热散热量",
+      "max_temperature_constraint": "T_max - T_amb < 30 K (所有参数组合)",
+      "mesh_independence": "局部最高温度变化 < 1 K (网格加密后)"
+    },
+    "typical_results": {
+      "W=20mm, L=300mm, I=100A, h=5": "温升约 18-22 K",
+      "W=10mm, L=500mm, I=200A, h=5": "温升可能超过 30 K (设计不合格)",
+      "W=50mm, L=100mm, I=50A, h=10": "温升约 3-5 K (过度设计)"
+    }
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "busbar_joule_heating_general: 一般汇流排焦耳热设计",
+      "power_electronics_heatsink_design: 功率器件散热器匹配设计",
+      "cable_ampacity_estimation: 电缆载流量初步估算",
+      "thin_film_heater_simulation: 薄膜加热器电-热耦合模拟"
+    ],
+    "similar_cases": [
+      {
+        "case_id": "fuse_link_thermal_001",
+        "similarity": "medium",
+        "reason": "熔断器的焦耳热熔化过程涉及相变和更大温升，但电-热耦合设置类似"
+      },
+      {
+        "case_id": "pcb_trace_heating_001",
+        "similarity": "medium",
+        "reason": "PCB 走线焦耳热虽然几何薄且涉及多层介质导热，但 Terminal/Ground/EC 设置共享相同的物理框架"
+      }
+    ],
+    "case_dependency": {
+      "prerequisite_cases": [],
+      "follow_up_cases": [
+        "busbar_joule_heating_002: 增加电磁辐射和 AC 趋肤效应分析",
+        "busbar_joule_heating_003: 热应力和结构变形耦合分析"
+      ]
+    }
+  }
+}

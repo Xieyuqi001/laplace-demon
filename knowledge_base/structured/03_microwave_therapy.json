@@ -329,5 +329,107 @@
       "仅肝脏组织参数",
       "2D 轴对称无法捕捉 3D 效应"
     ]
+  },
+
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "emw",
+        "comsol_interface": "ElectromagneticWavesFrequencyDomain",
+        "domain": "electromagnetic",
+        "sub_domain": "microwave",
+        "equation_form": "FrequencyDomain",
+        "boundary_conditions": [
+          {
+            "feature_name": "PerfectElectricConductor",
+            "type": "boundary",
+            "label_cn": "完美电导体",
+            "parameters": {},
+            "rationale": "同轴外导体以 PEC 边界替代，不显式建模导体域"
+          },
+          {
+            "feature_name": "CoaxialPort",
+            "type": "boundary",
+            "label_cn": "同轴端口",
+            "parameters": {
+              "port_mode": {
+                "expression": "TEM",
+                "source": "user_specified",
+                "evidence": "同轴 TEM 主模激励",
+                "confidence": "high"
+              },
+              "P_in": {
+                "expression": "10[W]",
+                "source": "user_specified",
+                "evidence": "微波输入功率 10W",
+                "confidence": "high"
+              }
+            },
+            "rationale": "同轴端口馈电，TEM 模式，10W 输入功率"
+          },
+          {
+            "feature_name": "ScatteringBoundaryCondition",
+            "type": "boundary",
+            "label_cn": "散射边界条件",
+            "parameters": {},
+            "rationale": "组织截断边界吸收出射波，模拟无限域"
+          }
+        ]
+      },
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransfer",
+        "domain": "heat_transfer",
+        "sub_domain": "bioheat_transfer",
+        "equation_form": "TimeDependent",
+        "boundary_conditions": [
+          {
+            "feature_name": "ThermalInsulation",
+            "type": "boundary",
+            "label_cn": "热绝缘",
+            "parameters": {},
+            "rationale": "组织外边界热绝缘 n·∇T=0，远场均匀温度假设"
+          },
+          {
+            "feature_name": "InitialValues",
+            "type": "domain",
+            "label_cn": "初始温度",
+            "parameters": {
+              "T": {
+                "expression": "37[degC]",
+                "source": "user_specified",
+                "evidence": "初始组织温度等于体温",
+                "confidence": "high"
+              }
+            },
+            "rationale": "全身初始温度 37°C"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "from_tag": "emw",
+        "to_tag": "ht",
+        "coupling_type": "electromagnetic_heating",
+        "direction": "one_way",
+        "rationale": "频域电磁功率损耗作为传热热源，单向顺序耦合"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "frequency_transient",
+      "solver_sequence_hints": [
+        {
+          "step_type": "frequency_domain",
+          "physics_tags": ["emw"],
+          "description": "先求解频域电磁场（f=2.45GHz）"
+        },
+        {
+          "step_type": "time_dependent",
+          "physics_tags": ["ht"],
+          "description": "再求解瞬态生物传热，时间 range(0,15,600) 秒"
+        }
+      ]
+    }
   }
 }

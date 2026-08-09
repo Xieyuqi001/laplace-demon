@@ -1,0 +1,542 @@
+--- Page 1 ---
+© 2 0 1 3  C O M S O L
+ 1 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R  
+Electrostatically Actuated Cantilever
+Introduction
+The elastic cantilever beam is an elementary structure in MEMS design. This example 
+shows the bending of a beam due to electrostatic forces. The model uses the 
+electromechanics interface to solve the coupled equations for the structural 
+deformation and the electric field. Such structures are frequently tested by means of a 
+low frequency capacitance voltage sweep. The model predicts the results of such a test.
+Model Definition
+Figure 1 shows the model geometry. The beam has the following dimensions:
+• Length: 300 μm
+• Width: 20 μm
+• Thickness 2 μm
+Because the geometry is symmetric only half of the beam needs to modeled. The beam 
+is made of polysilicon with a Young’s modulus, E, of 153 GPa, and a Poisson’s ratio, 
+ν, of 0.23. It is fixed at one end but is otherwise free to move. The polysilicon is 
+assumed to be heavily doped, so that electric field penetration into the structure can 
+be neglected. The beam resides in an air-filled chamber that is electrically insulated. 
+The lower side of the chamber has a grounded electrode.
+
+--- Page 2 ---
+2 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R
+© 2 0 1 3  C O M S O L
+Figure 1: Model Geometry. The beam is 300 µm long and 2 µm thick, and it is fixed at 
+x = 0. The model uses symmetry on the zx-plane at y = 0. The lower boundary of the 
+surrounding air domain represents the grounded substrate. The model has 20 µm of free 
+air above and to the sides of the beam, while the gap below the beam is 2 µm.
+An electrostatic force caused by an applied potential difference between the two 
+electrodes bends the beam toward the grounded plane beneath it. To compute the 
+electrostatic force, this example calculates the electric field in the surrounding air. The 
+model considers a layer of air 20 µm thick both above and to the sides of the beam, 
+and the air gap between the bottom of the beam and the grounded layer is initially 
+2 µm. As the beam bends, the geometry of the air gap changes continuously, resulting 
+in a change in the electric field between the electrodes. The coupled physics is handled 
+automatically by the Electromechanics interface.
+The electrostatic field in the air and in the beam is governed by Poisson’s equation:
+where derivatives are taken with respect to the spatial coordinates. The numerical 
+model represents the electric potential and its derivatives on a mesh which is moving 
+with respect to the spatial frame. The necessary transformations are taken care of by 
+the Electromechanics interface, which also contains smoothing equations governing 
+the movement of the mesh in the air domain.
+The cantilever connects to a voltage terminal with a specified bias potential, Vin. The 
+bottom of the chamber is grounded, while all other boundaries are electrically 
+∇
+ε V
+∇
+(
+)
+⋅
+–
+=
+
+--- Page 3 ---
+© 2 0 1 3  C O M S O L
+ 3 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R  
+insulated. The terminal boundary condition automatically computes the capacitance of 
+the system.
+The force density that acts on the electrode of the beam results from Maxwell’s stress 
+tensor:
+,
+where E and D are the electric field and electric displacement vectors, respectively, and 
+n is the outward normal vector of the boundary. This force is always oriented along 
+the normal of the boundary.
+Navier’s equations, which govern the deformation of a solid, are more conveniently 
+written in a coordinate system that follows and deforms with the material. In this case, 
+these reference or material coordinates are identical to the actual mesh coordinates.
+Results and Discussion
+There is positive feedback between the electrostatic forces and the deformation of the 
+cantilever beam. The forces bend the beam and thereby reduce the gap to the 
+grounded substrate. This action, in turn, increases the forces. At a certain voltage the 
+electrostatic forces overcome the stress forces, the system becomes unstable, and the 
+gap collapses. This critical voltage is called the pull-in voltage.
+At applied voltages lower than the pull-in voltage, the beam stays in an equilibrium 
+position where the stress forces balance the electrostatic forces. Figure 2 shows the 
+beam displacement and the corresponding displacement of the mesh surrounding it. 
+Figure 3 shows the electric potential and electric field that generates these 
+displacements. In Figure 4 the shape of the cantilever’s deflection is illustrated for each 
+applied voltage, by plotting the z-displacement of the underside of the beam at the 
+symmetry boundary. The tip deflection as a function of applied voltage is shown in 
+Figure 5. Note that for applied voltages higher than the pull-in voltage, the solution 
+will not converge because no stable stationary solution exists. This situation occurs if 
+an applied voltage of 6.2 V is tried. The pull-in voltage is therefore between 6.1 V and 
+6.2 V. For comparison, computations in Ref. 1 predict a pull-in voltage of 
+Fes
+2-- E D
+⋅
+(
+)n
+–
+n E
+⋅
+(
+)D
++
+=
+VPI
+4c1B
+ε0L4c2
+2 1
+c3
+g0
+W
+-----
++
+
+
+
+
+---------------------------------------------
+=
+
+--- Page 4 ---
+4 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R
+© 2 0 1 3  C O M S O L
+where c1 = 0.07, c2 = 1.00, and c3 = 0.42; g0 is the initial gap between the beam and 
+the ground plane; and 
+If the beam has a narrow width (W) relative to its thickness (H) and length (L), Ê is 
+Young’s modulus, E. Otherwise, E and Ê, the plate modulus, are related by
+where ν is Poisson’s ratio. Because the calculation in Ref. 1 uses a parallel-plate 
+approximation for calculating the electrostatic force and because it corrects for fringing 
+fields, these results are not directly comparable with those from the simulation. 
+However the agreement is still reasonable: setting W = 20 μm results in VPI = 6.07 V.
+B
+Eˆ H3g0
+=
+E
+Eˆ---
+ν2
+W L
+⁄
+(
+)1,37
+0,5
+W L
+⁄
+(
+)1,37
++
+-----------------------------------------
+
+
+
+
+
+0,98 L H
+⁄
+(
+)
+0,056
+–
+–
+≈
+
+--- Page 5 ---
+© 2 0 1 3  C O M S O L
+ 5 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R  
+Figure 2: z-displacement for the beam and the moving mesh as a function of position. Each 
+mesh element is depicted as a separate block in the back half of the geometry.
+Figure 3: Electric Potential (color) and Electric Field (arrows) at various cross sections 
+through the beam.
+
+--- Page 6 ---
+6 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R
+© 2 0 1 3  C O M S O L
+Figure 4: Displacement of the lower surface of the cantilever, plotted along the symmetry 
+boundary, for different values of the applied voltage.
+Figure 5: Cantilever tip displacements as a function of applied Voltage V0.
+
+--- Page 7 ---
+© 2 0 1 3  C O M S O L
+ 7 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R  
+Figure 6: Device capacitance vs applied voltage V0.
+Figure 6 shows the DC C-V curve predicted for the cantilever beam. To some extent, 
+this is consistent with the behavior of an ideal parallel plate capacitor, whose 
+capacitance increases with decreasing distance between the plates. But this effect does 
+not account for all the change in capacitance observed. In fact, most of it is due to the 
+gradual softening of the coupled electromechanical system. This effect leads to a larger 
+structural response for a given voltage increment at higher bias, which in turn means 
+that more charge must be added to retain the voltage difference between the 
+electrodes.
+Reference
+1. R.K. Gupta, Electrostatic Pull-In Structure Design for In-Situ Mechanical 
+Property Measurements of Microelectromechanical Systems (MEMS), Ph.D. thesis, 
+MIT, 1997.
+
+--- Page 8 ---
+8 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R
+© 2 0 1 3  C O M S O L
+Model Library path: MEMS_Module/Actuators/
+electrostatically_actuated_cantilever
+Modeling Instructions
+M O D E L  W I Z A R D
+1 Go to the Model Wizard window.
+2 Click Next.
+3 In the Add physics tree, select Structural Mechanics>Electromechanics (emi).
+4 Click Next.
+5 Find the Studies subsection. In the tree, select Preset Studies>Stationary.
+6 Click Finish.
+G E O M E T R Y  1
+Use microns to define the geometry units.
+1 In the Model Builder window, under Model 1 click Geometry 1.
+2 In the Geometry settings window, locate the Units section.
+3 From the Length unit list, choose µm.
+Create the geometry so that a swept mesh can be used subsequently. 3 blocks are 
+required as to sweep the mesh no change in the Y-Z cross section is allowed.
+Block 1
+1 Right-click Model 1>Geometry 1 and choose Block.
+2 In the Block settings window, locate the Size and Shape section.
+3 In the Width edit field, type 320.
+4 In the Depth edit field, type 10.
+5 In the Height edit field, type 2.
+6 Locate the Position section. In the z edit field, type 2.
+7 Click the Build Selected button.
+Block 2
+1 In the Model Builder window, right-click Geometry 1 and choose Block.
+
+--- Page 9 ---
+© 2 0 1 3  C O M S O L
+ 9 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R  
+2 In the Block settings window, locate the Size and Shape section.
+3 In the Width edit field, type 320.
+4 In the Depth edit field, type 40.
+5 In the Height edit field, type 24.
+Block 3
+1 Right-click Geometry 1 and choose Block.
+2 In the Block settings window, locate the Size and Shape section.
+3 In the Width edit field, type 300.
+4 In the Depth edit field, type 40.
+5 In the Height edit field, type 24.
+6 Click the Build All button.
+Add a parameter for the DC voltage applied to the cantilever.
+G L O B A L  D E F I N I T I O N S
+Parameters
+1 In the Model Builder window, right-click Global Definitions and choose Parameters.
+2 In the Parameters settings window, locate the Parameters section.
+3 In the table, enter the following settings:
+E L E C T R O M E C H A N I C S
+The cantilever is assumed to be heavily doped so that it acts as a conductor, held at 
+constant potential. The Linear Elastic Material feature is therefore used.
+Linear Elastic Material 1
+1 In the Model Builder window, under Model 1 right-click Electromechanics and choose 
+Linear Elastic Material.
+2 Select Domain 2 only.
+Fixed Constraint 1
+Fix one end of the cantilever.
+1 In the Model Builder window, right-click Electromechanics and choose the boundary 
+condition Structural>Fixed Constraint.
+Name
+Expression
+Description
+V0
+5[V]
+Bias on Cantilever
+
+--- Page 10 ---
+10 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R
+© 2 0 1 3  C O M S O L
+2 Select Boundary 4 only.
+Symmetry 1
+Since only half of the cantilever is included in the model, the symmetry condition 
+should be applied on the mid-plane of the solid. The electric field default condition 
+(zero charge) is equivalent to a symmetry condition, so only the structural symmetry 
+boundary condition needs to be applied.
+1 Right-click Electromechanics and choose the boundary condition 
+Structural>Symmetry.
+2 Select Boundary 5 only.
+Terminal 1
+Use the terminal feature to set the voltage on the exterior of the cantilever.
+1 Right-click Electromechanics and choose the boundary condition 
+Electrical>Terminal.
+2 Select Boundaries 6, 8, 10, and 15 only.
+3 In the Terminal settings window, locate the Terminal section.
+4 From the Terminal type list, choose Voltage.
+5 In the V0 edit field, type V0.
+Ground 1
+Set up the ground plane underneath the cantilever.
+1 Right-click Electromechanics and choose the boundary condition Electrical>Ground.
+2 Select Boundaries 3 and 14 only.
+Prescribed Mesh Displacement 2
+Apply boundary conditions to constrain the mesh deformation.
+1 Right-click Electromechanics and choose the boundary condition Deformed 
+Mesh>Prescribed Mesh Displacement.
+2 Select Boundaries 2, 7, 13, 16, 18, 23, and 24 only.
+3 In the Prescribed Mesh Displacement settings window, locate the Prescribed Mesh 
+Displacement section.
+4 Clear the Prescribed z displacement check box. This way, you allow the mesh nodes 
+to move in the z direction while they are fixed in the x and y directions.
+
+--- Page 11 ---
+© 2 0 1 3  C O M S O L
+ 11 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R  
+Confirm that the default features have acquired the correct selections. To see the 
+selected regions more clearly, click the Wireframe Rendering button on the Graphics 
+toolbar.
+Prescribed Mesh Displacement 1
+The default mesh displacement feature constrains all the remaining boundaries to have 
+zero displacement.
+Electromechanical Interface 1
+The electromechanical interface feature applies forces to the exterior boundaries of the 
+cantilever.
+Zero Charge 1
+The zero charge feature applies symmetry conditions to the remaining boundaries 
+where the electric potential is solved for.
+M A T E R I A L S
+Add Materials to the model.
+Material 1
+1 In the Model Builder window, under Model 1 right-click Materials and choose Material.
+2 In the Material settings window, locate the Material Contents section.
+3 In the table, enter the following settings:
+Material 2
+1 In the Model Builder window, right-click Materials and choose Material.
+2 Select Domains 1, 3, and 4 only.
+3 In the Material settings window, locate the Material Contents section.
+4 In the table, enter the following settings:
+Property
+Name
+Value
+Relative permittivity
+epsilonr
+4.5
+Young's modulus
+E
+153[GPa]
+Poisson's ratio
+nu
+0.23
+Density
+rho
+Property
+Name
+Value
+Relative permittivity
+epsilonr
+
+--- Page 12 ---
+12 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R
+© 2 0 1 3  C O M S O L
+M E S H  1
+Create a swept mesh.
+Mapped 1
+1 In the Model Builder window, under Model 1 right-click Mesh 1 and choose More 
+Operations>Mapped.
+2 Select Boundary 4 only.
+Distribution 1
+1 Right-click Model 1>Mesh 1>Mapped 1 and choose Distribution.
+2 Select Edge 5 only.
+Size
+1 In the Model Builder window, under Model 1>Mesh 1 click Size.
+2 In the Size settings window, locate the Element Size section.
+3 From the Predefined list, choose Extremely fine.
+4 Click the Custom button.
+5 Locate the Element Size Parameters section. In the Maximum element size edit field, 
+type 4.
+Free Quad 1
+1 In the Model Builder window, right-click Mesh 1 and choose More Operations>Free 
+Quad.
+2 Select Boundary 1 only.
+3 Click the Build All button.
+Swept 1
+1 Right-click Mesh 1 and choose Swept.
+2 In the Swept settings window, locate the Domain Selection section.
+3 From the Geometric entity level list, choose Domain.
+4 Select Domains 1 and 2 only.
+Distribution 1
+1 Right-click Model 1>Mesh 1>Swept 1 and choose Distribution.
+2 In the Distribution settings window, locate the Distribution section.
+3 In the Number of elements edit field, type 20.
+4 Click the Build All button.
+
+--- Page 13 ---
+© 2 0 1 3  C O M S O L
+ 13 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R  
+Swept 2
+1 In the Model Builder window, right-click Mesh 1 and choose Swept.
+2 Select Domains 3 and 4 only.
+Distribution 1
+1 Right-click Model 1>Mesh 1>Swept 2 and choose Distribution.
+2 In the Settings window, click Build All.
+Set up a parametric sweep over the applied voltage.
+S T U D Y  1
+Step 1: Stationary
+1 In the Model Builder window, under Study 1 click Step 1: Stationary.
+2 In the Stationary settings window, click to expand the Study Extensions section.
+3 Select the Continuation check box.
+4 Click Add.
+5 Click Range.
+6 Go to the Range dialog box.
+7 In the Start edit field, type 1.
+8 In the Step edit field, type 1.
+9 In the Stop edit field, type 6.
+10 Click the Add button.
+11 Add points at 6.05 and 6.1 V to the sweep by adding these points after the range 
+statement. The table field should now contain: 'range(1,1,6) 6.05 6.1' 
+12 In the Model Builder window, right-click Study 1 and choose Compute.
+R E S U L T S
+Create additional data sets for post processing. First create a mirrored data set.
+Data Sets
+1 In the Model Builder window, expand the Results>Data Sets node.
+2 Right-click Data Sets and choose More Data Sets>Mirror 3D.
+3 In the Mirror 3D settings window, locate the Plane Data section.
+4 From the Plane list, choose zx-planes.
+Then create a data set with some surface selections.
+
+--- Page 14 ---
+14 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R
+© 2 0 1 3  C O M S O L
+5 In the Model Builder window, under Results>Data Sets right-click Solution 1 and 
+choose Duplicate.
+6 Right-click Results>Data Sets>Solution 2 and choose Add Selection.
+7 In the Selection settings window, locate the Geometric Entity Selection section.
+8 From the Geometric entity level list, choose Boundary.
+9 Select Boundaries 3–6, 8, 10, 14, and 15 only.
+Finally, mirror this data set.
+10 In the Model Builder window, right-click Data Sets and choose More Data Sets>Mirror 
+3D.
+11 In the Mirror 3D settings window, locate the Data section.
+12 From the Data set list, choose Solution 2.
+13 Locate the Plane Data section. From the Plane list, choose zx-planes.
+Displacement (emi)
+Edit the default displacement plot to show the z-displacement and the corresponding 
+mesh deformation.
+1 In the Model Builder window, under Results click Displacement (emi).
+2 In the 3D Plot Group settings window, locate the Data section.
+3 From the Data set list, choose Mirror 3D 1.
+4 In the Model Builder window, expand the Displacement (emi) node, then click Surface 
+1.
+5 In the Surface settings window, click Replace Expression in the upper-right corner of 
+the Expression section. From the menu, choose Electromechanics (Solid 
+Mechanics)>Displacement>Displacement field (Material)>Displacement field, Z 
+component (w).
+6 Locate the Coloring and Style section. Select the Reverse color table check box.
+7 In the Model Builder window, right-click Displacement (emi) and choose Volume.
+8 In the Volume settings window, locate the Data section.
+9 From the Data set list, choose Solution 1.
+10 Locate the Expression section. In the Expression edit field, type z-Z.
+11 Click to expand the Shrink Elements section. In the Element scale factor edit field, 
+type 0.8.
+12 Click to expand the Inherit Style section. From the Plot list, choose Surface 1.
+
+--- Page 15 ---
+© 2 0 1 3  C O M S O L
+ 15 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R  
+13 Right-click Displacement (emi) and choose Slice.
+14 In the Slice settings window, click Replace Expression in the upper-right corner of the 
+Expression section. Locate the Expression section. In the Expression edit field, type 
+z-Z.
+15 Click to expand the Inherit Style section. From the Plot list, choose Surface 1.
+16 Click the Plot button.
+Potential (emi)
+Edit the default potential plot.
+1 In the Model Builder window, under Results click Potential (emi).
+2 In the 3D Plot Group settings window, locate the Data section.
+3 From the Data set list, choose Mirror 3D 1.
+4 In the Model Builder window, under Results>Potential (emi) click Slice 1.
+5 In the Slice settings window, locate the Plane Data section.
+6 In the Planes edit field, type 7.
+7 In the Model Builder window, right-click Potential (emi) and choose Surface.
+8 In the Surface settings window, click Replace Expression in the upper-right corner of 
+the Expression section. From the menu, choose Electromechanics (Electrical 
+Quasistatics)>Electric>Electric potential (V).
+9 Locate the Data section. From the Data set list, choose Mirror 3D 2.
+10 Click to expand the Inherit Style section. From the Plot list, choose Slice 1.
+11 Right-click Potential (emi) and choose Arrow Volume.
+12 In the Arrow Volume settings window, click Replace Expression in the upper-right 
+corner of the Expression section. From the menu, choose Electromechanics (Electrical 
+Quasistatics)>Electric>Electric field (Spatial) (emi.Ex,...,emi.Ez).
+13 Locate the Arrow Positioning section. Find the y grid points subsection. In the Points 
+edit field, type 15.
+14 Locate the Coloring and Style section. From the Arrow length list, choose Normalized.
+15 Click the Plot button.
+1D Plot Group 3
+Add a plot to show the deformed shape of the underside of the cantilever.
+1 In the Model Builder window, right-click Results and choose 1D Plot Group.
+2 Right-click 1D Plot Group 3 and choose Line Graph.
+
+--- Page 16 ---
+16 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R
+© 2 0 1 3  C O M S O L
+3 Select Edge 6 only.
+4 In the Line Graph settings window, click Replace Expression in the upper-right corner 
+of the y-Axis Data section. From the menu, choose Electromechanics (Solid 
+Mechanics)>Displacement>Displacement field (Material)>Displacement field, Z 
+component (w).
+5 Click to expand the Legends section. Select the Show legends check box.
+6 In the Model Builder window, click 1D Plot Group 3.
+7 In the 1D Plot Group settings window, click to expand the Legend section.
+8 From the Position list, choose Lower left.
+9 Click to expand the Title section. From the Title type list, choose Manual.
+10 In the Title text area, type Shape of cantilever displacement for different 
+applied voltages.
+11 Right-click 1D Plot Group 3 and choose Rename.
+12 Go to the Rename 1D Plot Group dialog box and type Displacement vs Applied 
+Voltage in the New name edit field.
+13 Click OK.
+14 Right-click 1D Plot Group 3 and choose Plot.
+1D Plot Group 4
+Add a plot of tip displacement vs applied DC voltage.
+1 Right-click Results and choose 1D Plot Group.
+2 In the Model Builder window, under Results right-click 1D Plot Group 4 and choose 
+Point Graph.
+3 Select Point 10 only.
+4 In the Point Graph settings window, click Replace Expression in the upper-right 
+corner of the y-Axis Data section. From the menu, choose Electromechanics (Solid 
+Mechanics)>Displacement>Displacement field (Material)>Displacement field, Z 
+component (w).
+5 In the Model Builder window, right-click 1D Plot Group 4 and choose Rename.
+6 Go to the Rename 1D Plot Group dialog box and type Tip Displacement vs 
+Applied Voltage in the New name edit field.
+7 Click OK.
+8 Right-click 1D Plot Group 4 and choose Plot.
+
+--- Page 17 ---
+© 2 0 1 3  C O M S O L
+ 17 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R  
+1D Plot Group 5
+Finally, plot the DC capacitance of the device vs voltage.
+1 Right-click Results and choose 1D Plot Group.
+2 In the Model Builder window, under Results right-click 1D Plot Group 5 and choose 
+Global.
+3 In the Global settings window, click Replace Expression in the upper-right corner of 
+the y-Axis Data section. From the menu, choose 
+Electromechanics>Terminals>Capacitance (emi.C11).
+Modify the automatically generated expression to account for the symmetry boundary 
+condition.
+4 Locate the y-Axis Data section. In the table, enter the following settings:
+5 In the Model Builder window, right-click 1D Plot Group 5 and choose Rename.
+6 Go to the Rename 1D Plot Group dialog box and type DC C-V Curve in the New name 
+edit field.
+7 Click OK.
+8 Right-click 1D Plot Group 5 and choose Plot.
+Expression
+Unit
+Description
+2*emi.C11
+fF
+Capacitance
+
+--- Page 18 ---
+18 |  E L E C T R O S T A T I C A L L Y  A C T U A T E D  C A N T I L E V E R
+© 2 0 1 3  C O M S O L

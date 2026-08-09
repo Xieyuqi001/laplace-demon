@@ -1,0 +1,612 @@
+--- Page 1 ---
+This model is licensed under the COMSOL Software License Agreement 6.2.
+All trademarks are the property of their respective owners. See www.comsol.com/trademarks.
+Thermal Contact Resistance Between an Electronic
+Package and a Heat Sink
+
+--- Page 2 ---
+2 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+Introduction
+This example reproduces parts of the study of Ref. 1 on the thermal contact resistance at 
+the interface between a heat sink and an electronic package. As shown in Figure 1, eight 
+cooling fins equip the cylindrical heat sink and contact is made at the radial boundaries of 
+the package.
+Figure 1: Heat sink with cooling fins around a cylindrical package.
+The efficiency of the device depends on the cooling of the fins and the heat transfer from 
+the package to the heat sink. This application focuses on the heat transfer through the 
+contact interface where four parameters influence the joint conductance: contact pressure, 
+microhardness of the softer material, surface roughness, and surface roughness slope.
+Model Definition
+The electronic package is simplified into a cylinder with radius 1 cm and height 5 cm and 
+is made of silicon. The aluminum heat sink contains eight fins reaching a distance of 2 cm 
+
+--- Page 3 ---
+3 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A
+from the cylinder axis. Only 1/16th of the geometry is represented thanks to the 
+symmetries shown in Figure 2.
+Figure 2: Symmetry and simplification of the geometry.
+The package produces a total heat source of 5 W. To dissipate it, air at 293.15 K and 1 atm 
+resulting from a cooling fan, cools the heat sink fins by forced convection. The COMSOL 
+Multiphysics built-in local heat transfer coefficient is used, assuming that the velocity of air 
+is 8.5 m/s. The extremities of the device are thermally insulated.
+At the contact interface, the thermal contact conductance h is expressed by (Ref. 1):
+where the contact pressure, p, the aluminum microhardness, Hmic, the surface roughness, 
+, and the roughness slope, m, are the four parameters studied here by a parametric sweep. 
+Table 1 describes the quantities involved in these relations and gives the values (Ref. 1) 
+used in the reference case.
+The reference case uses the following additional relation for p Hmic (4.16 in Ref. 2):
+h
+hconstriction
+hgap
++
+=
+hconstriction
+1.25ks
+m
+----
+P
+Hc
+------
+
+
+
+0.95
+=
+hgap
+kgap
+Y
+Mgap
++
+-----------------------
+=
+p
+Hmic
+-------------
+p
+c1 1.62 
+0
+----- m
+
+
+
+c2
+---------------------------------------
+
+
+
+
+
+
+
+
+
+
+0.071c2
++
+------------------------------
+=
+
+--- Page 4 ---
+4 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+where c1, c2, and 0 are detailed in Table 1.
+Results and Discussion
+Figure 3 shows the temperature profile obtained with the reference values. Near the fan, 
+the temperature of the fins are about 483 K. It increases to reach 489 K at the opposite 
+extremity.
+TABLE 1:  QUANTITIES AND REFERENCE VALUES FOR COMPUTING THE JOINT CONDUCTANCE.
+SYMBOL
+QUANTITY
+REFERENCE VALUE
+p
+Contact pressure
+25 kPa
+Hmic
+Microhardness
+0.25 MPa
+
+Surface roughness
+2 m
+m
+Surface roughness slope
+0.12
+ks
+Contact conductivity
+-
+kgap
+Gap conductivity
+0.031 W/(m·K)
+Y
+Microscopic distance between mean planes
+-
+Mgap
+Gas rarefaction parameter
+-
+c1
+Vickers correlation coefficient
+6.23 GPa
+c2
+Vickers size index
+-0.23
+0
+Reference roughness
+1 µm
+
+--- Page 5 ---
+5 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A
+Figure 3: Temperature profile with reference values for the parameters.
+Figure 4 and Figure 5 plot the evolution of the constriction resistance according to p and 
+Hmic and to  and m. Figure 6 and Figure 7 display the analogous results for the gap 
+resistance.
+The contour curves are the same as in Ref. 1. Because the study in Ref. 1 is not in 3D but 
+simplified into a 2D model, the values of contact resistance differ slightly. The last figure 
+shows almost constant values in the vertical direction, meaning that m has little influence 
+on the gap conductance.
+
+--- Page 6 ---
+6 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+Figure 4: Constriction resistance depending on contact pressure (x-axis) and microhardness 
+(y-axis).
+Figure 5: Constriction resistance depending on roughness (x-axis) and roughness slope (yaxis).
+
+--- Page 7 ---
+7 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A
+Figure 6: Gap resistance depending on contact pressure (x-axis) and microhardness (y-axis).
+Figure 7: Gap resistance depending on roughness (x-axis) and roughness slope (y-axis).
+
+--- Page 8 ---
+8 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+References
+1. M. Grujicic, C.L. Zhao, and E.C. Dusel, “The Effect of Thermal Resistance on Heat 
+Management in the Electronic Packaging,” Applied Surface Science, vol. 246, pp. 290–
+302, 2005.
+2. A. Bejan and A. D. Kraus, eds., Heat Transfer Handbook, John Wiley & Sons, 2003.
+Application Library path: Heat_Transfer_Module/
+Thermal_Contact_and_Friction/
+thermal_contact_electronic_package_heat_sink
+Modeling Instructions
+From the File menu, choose New.
+N E W
+In the New window, click 
+Model Wizard.
+M O D E L  W I Z A R D
+1 In the Model Wizard window, click 
+3D.
+2 In the Select Physics tree, select Heat Transfer>Heat Transfer in Solids (ht).
+3 Click Add.
+4 Click 
+Study.
+5 In the Select Study tree, select General Studies>Stationary.
+6 Click 
+Done.
+G L O B A L  D E F I N I T I O N S
+Parameters 1
+1 In the Model Builder window, under Global Definitions click Parameters 1.
+2 In the Settings window for Parameters, locate the Parameters section.
+
+--- Page 9 ---
+9 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A
+3 In the table, enter the following settings:
+G E O M E T R Y  1
+Only 1/16th of the geometry is represented due to symmetry considerations in the device.
+Work Plane 1 (wp1)
+1 In the Geometry toolbar, click 
+Work Plane.
+2 In the Settings window for Work Plane, locate the Plane Definition section.
+3 From the Plane list, choose yz-plane.
+4 Click 
+Go to Plane Geometry.
+Work Plane 1 (wp1)>Circle 1 (c1)
+1 In the Work Plane toolbar, click 
+Circle.
+2 In the Settings window for Circle, locate the Size and Shape section.
+3 In the Radius text field, type 2[cm].
+4 In the Sector angle text field, type 360/16.
+5 Click to expand the Layers section. In the table, enter the following settings:
+6 Click 
+Build Selected.
+Work Plane 1 (wp1)>Quadratic Bézier 1 (qb1)
+1 In the Work Plane toolbar, click 
+More Primitives and choose Quadratic Bézier.
+2 In the Settings window for Quadratic Bézier, locate the Control Points section.
+3 In row 1, set xw to 2[cm], and yw to 0.6[cm].
+4 In row 2, set xw to 0.4[cm].
+5 In row 3, set xw to 2[cm], and yw to -0.6[cm].
+Work Plane 1 (wp1)>Line Segment 1 (ls1)
+1 In the Work Plane toolbar, click 
+More Primitives and choose Line Segment.
+Name
+Expression
+Value
+Description
+p
+25[kPa]
+25000 Pa
+Contact pressure
+Hmic
+0.25[MPa]
+2.5E5 Pa
+Aluminum microhardness
+s
+2[um]
+2E-6 m
+Surface roughness
+m
+0.12
+0.12 
+Surface roughness slope
+Layer name
+Thickness (m)
+Layer 1
+1[cm]
+
+--- Page 10 ---
+10 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+2 In the Settings window for Line Segment, locate the Starting Point section.
+3 From the Specify list, choose Coordinates.
+4 Locate the Endpoint section. From the Specify list, choose Coordinates.
+5 Locate the Starting Point section. In the xw text field, type 2[cm].
+6 In the yw text field, type 0.6[cm].
+7 Locate the Endpoint section. In the xw text field, type 2[cm].
+8 In the yw text field, type -0.6[cm].
+Work Plane 1 (wp1)>Convert to Solid 1 (csol1)
+1 In the Work Plane toolbar, click 
+Conversions and choose Convert to Solid.
+2 Select the objects ls1 and qb1 only.
+3 In the Settings window for Convert to Solid, click 
+Build Selected.
+4 Click the 
+Zoom Extents button in the Graphics toolbar.
+So far, the geometry should look like the figure below.
+Work Plane 1 (wp1)>Partition Objects 1 (par1)
+1 In the Work Plane toolbar, click 
+Booleans and Partitions and choose 
+Partition Objects.
+2 Select the object c1 only.
+
+--- Page 11 ---
+11 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A
+3 In the Settings window for Partition Objects, locate the Partition Objects section.
+4 Click to select the 
+Activate Selection toggle button for Tool objects.
+5 Select the object csol1 only.
+Work Plane 1 (wp1)>Delete Entities 1 (del1)
+1 In the Model Builder window, right-click Plane Geometry and choose Delete Entities.
+2 In the Settings window for Delete Entities, locate the Entities or Objects to Delete section.
+3 From the Geometric entity level list, choose Domain.
+4 On the object par1, select Domain 3 only.
+5 Click 
+Build Selected.
+Work Plane 1 (wp1)
+1 In the Model Builder window, under Component 1 (comp1)>Geometry 1 click 
+Work Plane 1 (wp1).
+2 In the Settings window for Work Plane, click 
+Build Selected.
+Extrude 1 (ext1)
+1 In the Geometry toolbar, click 
+Extrude.
+2 In the Settings window for Extrude, locate the Distances section.
+3 In the table, enter the following settings:
+4 In the Geometry toolbar, click 
+Build All.
+Distances (m)
+5[cm]
+
+--- Page 12 ---
+12 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+5 Click the 
+Zoom Extents button in the Graphics toolbar.
+A D D  M A T E R I A L
+1 In the Home toolbar, click 
+Add Material to open the Add Material window.
+2 Go to the Add Material window.
+3 In the tree, select Built-in>Aluminum.
+4 Click Add to Component in the window toolbar.
+5 In the tree, select Built-in>Silicon.
+6 Click Add to Component in the window toolbar.
+7 In the Home toolbar, click 
+Add Material to close the Add Material window.
+M A T E R I A L S
+Silicon (mat2)
+Select Domain 1 only.
+
+--- Page 13 ---
+13 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A
+H E A T  T R A N S F E R  I N  S O L I D S  ( H T )
+Heat Source 1
+1 In the Model Builder window, under Component 1 (comp1) right-click 
+Heat Transfer in Solids (ht) and choose Heat Source.
+2 Select Domain 1 only.
+3 In the Settings window for Heat Source, locate the Heat Source section.
+4 From the Heat source list, choose Heat rate.
+5 In the P0 text field, type 5.
+Heat Flux 1
+1 In the Physics toolbar, click 
+Boundaries and choose Heat Flux.
+2 Select Boundaries 8 and 9 only.
+3 In the Settings window for Heat Flux, locate the Heat Flux section.
+4 From the Flux type list, choose Convective heat flux.
+5 From the Heat transfer coefficient list, choose External forced convection.
+6 From the list, choose Plate, local transfer coefficient.
+7 In the xpl text field, type x.
+8 In the U text field, type 8.5.
+Thermal Contact 1
+1 In the Physics toolbar, click 
+Boundaries and choose Thermal Contact.
+2 Select Boundary 5 only.
+3 In the Settings window for Thermal Contact, locate the Thermal Contact section.
+4 From the hg list, choose Parallel-plate gap gas conductance.
+5 Locate the Contact Surface Properties section. In the asp text field, type s.
+6 In the masp text field, type m.
+7 In the p text field, type p.
+8 In the Hc text field, type Hmic.
+9 Click to expand the Gap Properties section. From the kgap list, choose User defined. In 
+the associated text field, type 0.031[W/(m*K)].
+10 In the pgap text field, type 50[Torr].
+11 In the  text field, type 0.78.
+
+--- Page 14 ---
+14 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+Symmetry 1
+1 In the Physics toolbar, click 
+Boundaries and choose Symmetry.
+2 Select Boundaries 2, 3, 6, and 7 only.
+M E S H  1
+Free Triangular 1
+1 In the Mesh toolbar, click 
+More Generators and choose Free Triangular.
+2 Select Boundaries 1 and 4 only.
+3 In the Settings window for Free Triangular, click 
+Build Selected.
+Swept 1
+1 In the Mesh toolbar, click 
+Swept.
+2 In the Settings window for Swept, click 
+Build All.
+S T U D Y  1
+In the Home toolbar, click 
+Compute.
+R E S U L T S
+Temperature (ht)
+The first default plot shows the temperature profile. To visualize the overall device, create 
+a Sector 3D dataset according to the steps below.
+Sector 3D 1
+1 In the Results toolbar, click 
+More Datasets and choose Sector 3D.
+2 In the Settings window for Sector 3D, locate the Axis Data section.
+3 In row Point 2, set X to 1, and z to 0.
+4 Locate the Symmetry section. In the Number of sectors text field, type 16.
+5 From the Transformation list, choose Rotation and reflection.
+6 Find the Radial direction of reflection plane subsection. In the X text field, type 0.
+7 In the Z text field, type 1.
+Temperature (ht)
+1 In the Model Builder window, under Results click Temperature (ht).
+2 In the Settings window for 3D Plot Group, locate the Data section.
+3 From the Dataset list, choose Sector 3D 1.
+4 In the Temperature (ht) toolbar, click 
+Plot.
+
+--- Page 15 ---
+15 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A
+5 Click the 
+Zoom Extents button in the Graphics toolbar.
+To observe the influence of the two parameters s and m on the thermal contact 
+conductance, create the next parametric study.
+A D D  S T U D Y
+1 In the Home toolbar, click 
+Add Study to open the Add Study window.
+2 Go to the Add Study window.
+3 Find the Studies subsection. In the Select Study tree, select General Studies>Stationary.
+4 Click Add Study in the window toolbar.
+5 In the Home toolbar, click 
+Add Study to close the Add Study window.
+S T U D Y  2
+Parametric Sweep
+1 In the Study toolbar, click 
+Parametric Sweep.
+2 In the Settings window for Parametric Sweep, locate the Study Settings section.
+3 From the Sweep type list, choose All combinations.
+4 Click 
+Add.
+5 From the list in the Parameter name column, choose s (Surface roughness), then specify 
+values and unit as follows:
+6 Click 
+Add.
+7 From the list in the Parameter name column, choose m (Surface roughness slope), then 
+specify values and unit as follows:
+For assistance in entering ranges of different kinds in the Parameter value list column, 
+click the Range button to launch the Range dialog.
+8 In the Model Builder window, click Study 2.
+9 In the Settings window for Study, locate the Study Settings section.
+10 Clear the Generate default plots check box.
+Parameter name
+Parameter value list
+Parameter unit
+s (Surface roughness)
+range(1,0.2,3)
+um
+Parameter name
+Parameter value list
+Parameter unit
+m (Surface roughness slope)
+range(0.06,0.01,0.18)
+
+--- Page 16 ---
+16 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+Before performing the study, define an Integration operator at the contact interface to 
+calculate the total constriction and gap resistance.
+D E F I N I T I O N S
+Integration 1 (intop1)
+1 In the Definitions toolbar, click 
+Nonlocal Couplings and choose Integration.
+2 In the Settings window for Integration, locate the Source Selection section.
+3 From the Geometric entity level list, choose Boundary.
+4 Select Boundary 5 only.
+S T U D Y  2
+In the Home toolbar, click 
+Compute.
+R E S U L T S
+Constriction Resistance (s, m)
+1 In the Results toolbar, click 
+Global Evaluation.
+2 In the Settings window for Global Evaluation, type Constriction Resistance (s, m) 
+in the Label text field.
+3 Locate the Data section. From the Dataset list, choose Study 2/Solution 2 (sol2).
+4 Locate the Expressions section. In the table, enter the following settings:
+5 Click 
+Evaluate.
+T A B L E  1
+1 Go to the Table 1 window.
+Reproduce Figure 5 as follows.
+2 Click Table Surface in the window toolbar.
+R E S U L T S
+Constriction Resistance (s, m)
+1 In the Model Builder window, under Results click 2D Plot Group 2.
+2 In the Settings window for 2D Plot Group, type Constriction Resistance (s, m) in 
+the Label text field.
+Expression
+Unit
+Description
+1/intop1(ht.tc1.hconstr)
+K/W
+
+--- Page 17 ---
+17 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A
+3 Click the 
+Zoom Extents button in the Graphics toolbar.
+Gap Resistance (s, m)
+1 In the Results toolbar, click 
+Global Evaluation.
+2 In the Settings window for Global Evaluation, type Gap Resistance (s, m) in the Label 
+text field.
+3 Locate the Data section. From the Dataset list, choose Study 2/Solution 2 (sol2).
+4 Locate the Expressions section. In the table, enter the following settings:
+5 Click 
+Evaluate.
+T A B L E  2
+1 Go to the Table 2 window.
+2 Click Table Surface in the window toolbar.
+R E S U L T S
+Gap Resistance (s, m)
+1 In the Model Builder window, under Results click 2D Plot Group 3.
+2 In the Settings window for 2D Plot Group, type Gap Resistance (s, m) in the Label 
+text field.
+3 Click the 
+Zoom Extents button in the Graphics toolbar.
+A D D  S T U D Y
+1 In the Home toolbar, click 
+Add Study to open the Add Study window.
+2 Go to the Add Study window.
+3 Find the Studies subsection. In the Select Study tree, select General Studies>Stationary.
+4 Click Add Study in the window toolbar.
+5 In the Home toolbar, click 
+Add Study to close the Add Study window.
+S T U D Y  3
+Parametric Sweep
+1 In the Study toolbar, click 
+Parametric Sweep.
+2 In the Settings window for Parametric Sweep, locate the Study Settings section.
+Expression
+Unit
+Description
+1/intop1(ht.tc1.hgap)
+K/W
+
+--- Page 18 ---
+18 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+3 From the Sweep type list, choose All combinations.
+4 Click 
+Add.
+5 From the list in the Parameter name column, choose p (Contact pressure), then specify 
+values and unit as follows:
+6 Click 
+Add.
+7 From the list in the Parameter name column, choose Hmic (Aluminum microhardness), 
+then specify values and unit as follows:
+For assistance in entering ranges of different kinds in the Parameter value list column, 
+click the Range button to launch the Range dialog.
+8 In the Model Builder window, click Study 3.
+9 In the Settings window for Study, locate the Study Settings section.
+10 Clear the Generate default plots check box.
+11 In the Study toolbar, click 
+Compute.
+R E S U L T S
+Constriction Resistance (p, Hmic)
+1 In the Results toolbar, click 
+Global Evaluation.
+2 In the Settings window for Global Evaluation, type Constriction Resistance (p, 
+Hmic) in the Label text field.
+3 Locate the Data section. From the Dataset list, choose Study 3/Solution 3 (sol3).
+4 Locate the Expressions section. In the table, enter the following settings:
+5 Click 
+Evaluate.
+T A B L E  3
+1 Go to the Table 3 window.
+Parameter name
+Parameter value list
+Parameter unit
+p (Contact pressure)
+range(15,1,35)
+kPa
+Parameter name
+Parameter value list
+Parameter unit
+Hmic (Aluminum microhardness)
+range(0.2,0.01,0.3)
+MPa
+Expression
+Unit
+Description
+1/intop1(ht.tc1.hconstr)
+K/W
+
+--- Page 19 ---
+19 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A
+2 Click Table Surface in the window toolbar.
+R E S U L T S
+Constriction Resistance (p, Hmic)
+1 In the Model Builder window, under Results click 2D Plot Group 4.
+2 In the Settings window for 2D Plot Group, type Constriction Resistance (p, Hmic) 
+in the Label text field.
+3 Click the 
+Zoom Extents button in the Graphics toolbar.
+Gap Resistance (p, Hmic)
+1 In the Results toolbar, click 
+Global Evaluation.
+2 In the Settings window for Global Evaluation, type Gap Resistance (p, Hmic) in the 
+Label text field.
+3 Locate the Data section. From the Dataset list, choose Study 3/Solution 3 (sol3).
+4 Locate the Expressions section. In the table, enter the following settings:
+5 Click 
+Evaluate.
+T A B L E  4
+1 Go to the Table 4 window.
+2 Click Table Surface in the window toolbar.
+R E S U L T S
+Gap Resistance (p, Hmic)
+1 In the Model Builder window, under Results click 2D Plot Group 5.
+2 In the Settings window for 2D Plot Group, type Gap Resistance (p, Hmic) in the Label 
+text field.
+3 Click the 
+Zoom Extents button in the Graphics toolbar.
+In order to visualize the temperature on each side of the thermal contact, follow the next 
+steps.
+Expression
+Unit
+Description
+1/intop1(ht.tc1.hgap)
+K/W
+
+--- Page 20 ---
+20 |  T H E R M A L  C O N T A C T  R E S I S T A N C E  B E T W E E N  A N  E L E C T R O N I C  P A C K A G E  A N D  A  
+A D D  P R E D E F I N E D  P L O T
+1 In the Results toolbar, click 
+Add Predefined Plot to open the Add Predefined Plot 
+window.
+2 Go to the Add Predefined Plot window.
+3 In the tree, select Study 1/Solution 1 (sol1)>Heat Transfer in Solids>
+Contact Temperature (ht).
+4 Click Add Plot in the window toolbar.
+R E S U L T S
+Contact Temperature (ht)
+1 In the Settings window for 3D Plot Group, locate the Data section.
+2 From the Dataset list, choose Sector 3D 1.

@@ -1,0 +1,333 @@
+{
+  "case_id": "thermal_contact_package_001",
+  "source": {
+    "application_library_path": "Heat_Transfer_Module/Thermal_Contact_and_Friction/thermal_contact_electronic_package_heat_sink",
+    "pdf_document": "docs/heat_transfer/thermal_contact/models.heat.thermal_contact_electronic_package_heat_sink.pdf",
+    "reference": "COMSOL Application Library 6.2 — Heat Transfer Module: Thermal Contact Resistance Between an Electronic Package and a Heat Sink. Based on M. Grujicic, C.L. Zhao, and E.C. Dusel, 'The Effect of Thermal Resistance on Heat Management in the Electronic Packaging,' Applied Surface Science, vol. 246, pp. 290-302, 2005."
+  },
+  "scene_tags": {
+    "physics_domain": "heat_transfer",
+    "sub_domain": "thermal_contact_resistance",
+    "coupling": "thermal_contact_internal_boundary",
+    "geometry_type": "cylindrical_package_with_finned_heat_sink",
+    "dimension": "3D",
+    "study_type": "stationary_with_parametric_sweep",
+    "application": "electronic_package_heat_sink_thermal_contact"
+  },
+  "expert_judgments": [
+    {
+      "factor": "thermal_contact_cmy_correlation_choice",
+      "judgment": "接触界面应选用 Thermal Contact 特征中的 Cooper-Mikic-Yovanovich（CMY）关联式模型，而非简单的热接触电阻常数。CMY 模型基于表面粗糙度 sigma、粗糙度斜率 m、接触压力 p 和微硬度 Hc 计算接触导热系数，能够反映封装-散热器界面的实际物理机制。模型将总接触导纳 h 分解为收缩导热系数 hconstriction 和间隙导热系数 hgap 之和：h = hconstriction + hgap。hconstriction 使用 CMY 经验公式 1.25*ks*(m/sigma)*(p/Hc)^0.95，hgap 使用平行板间隙气体导纳模型（Parallel-plate gap gas conductance）。gap 模型需额外指定气体导热系数 kgap=0.031 W/(m*K)（空气）、间隙压力 pgap=50 Torr、适应系数 alpha=0.78。此二分量之和覆盖了固体接触点传导和间隙气体传导两个并联传热路径",
+      "evidence_original": "模型指令在 Thermal Contact 1 节点中：从 hg 列表选择 'Parallel-plate gap gas conductance'，输入 sigma=s, m=m, p=p, Hc=Hmic，kgap=0.031[W/(m*K)], pgap=50[Torr], alpha=0.78。PDF 文献部分引用 Ref.1 的 CMY 公式——h = constriction + gap",
+      "evidence_inferred": "默认 Thermal Contact 可设置为恒定接触导热系数或多种关联式。本案例的核心目的是研究接触压力、粗糙度等参数对接触热阻的影响，必须使用参数化关联式而非固定值。COMSOL 内置的 CMY 模型是界面接触传热的标准模型，适用广泛（参考 paper 和 Handbook 验证）。若只关心总温降而不关心接触机制，可用恒定热阻简化；但本案需要参数扫描，非 CMY 不可",
+      "implication": "boundary_type: Thermal Contact (边界特征), hg=Parallel-plate gap gas conductance, sigma_user=s, masp=m, p=p, Hc=Hmic, kgap_user=0.031 W/(m*K), pgap=50 Torr, alpha=0.78。Contact conductivity ks 由接触双方材料自动计算（铝+硅）。不可使用恒定 h 值或简化 Thermal Resistance 模式",
+      "confidence": "high",
+      "applicability_condition": "存在固-固接触界面的散热问题，需考虑表面粗糙度和接触压力对传热的影响，且已知或可估算接触表面形貌参数（sigma, m）和接触压力",
+      "not_applicable_when": [
+        "理想热接触（忽略界面热阻），应使用相连接域且不设置 Thermal Contact",
+        "已知精确接触导热系数值（如实验测量值），设 Constant h 即可",
+        "界面有热界面材料 TIM（导热硅脂/相变材料），需使用 Thermal Contact 的其他模型（如 TIM 模型）而非 CMY",
+        "接触面处于真空环境（无需 gap gas conductance 分量）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "已知等效热接触导热系数 h_contact", "suggestion": "使用 Thermal Contact 中 Constant h 模式，直接输入 h_contact 值，忽略参数依赖"},
+        {"scenario": "界面有导热硅脂 TIM", "suggestion": "使用 Thermal Contact 中 TIM 模型，输入导热硅脂厚度、导热系数和接触热阻参数"},
+        {"scenario": "真空或低压环境（pgap 极低）", "suggestion": "仍可用 CMY，但 gap 分量贡献极小，可将 hgap 部分关闭或忽略"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_thermal_contact"
+    },
+    {
+      "factor": "heat_source_mode_heat_rate_vs_flux",
+      "judgment": "封装体发热应使用 Heat Rate（总功率）模式施加 5W 总热源，而非体热源密度 Q0（W/m^3）或面热通量模式。原因是封装体硅圆柱体积固定且已知总发热功率 5W，Heat Rate 模式自动除以所选域体积转换为等效体热源密度，设置更直观。注意这里硅圆柱体积 V = pi*r^2*h = pi*(1cm)^2*5cm ≈ 15.71 cm^3，但用户只需输入 5W，COMSOL 内部自动处理单位换算",
+      "evidence_original": "模型指令在 Heat Source 1 节点中：Heat source 列表选择 'Heat rate'，P0 字段输入值 = 5。域选择 Domain 1（硅封装体）。无其他热源",
+      "evidence_inferred": "Heat Rate 模式和 Q0 模式数学上等价（Q0 = P0/V），但 Heat Rate 更适合用户已知总功率的场景，例如电子元件的额定功耗。若选 Q0 模式则需要手动计算并输入 5W / (pi*1cm*1cm*5cm) ≈ 3.18e5 W/m^3。本案未使用 Heat Flux（面热源）或 Boundary Heat Source，因为发热是整个封装体体积内的焦耳热/功耗，非表面加热",
+      "implication": "boundary_type: Heat Source (域特征), mode=Heat rate, P0=5 [W]，选择域=硅圆柱（Domain 1）。等价体热源密度 Q0=5W/(pi*r^2*h)。不可使用 Q0 体热源密度模式（除非已知单位体积功率）或 Heat Flux 表面模式",
+      "confidence": "high",
+      "applicability_condition": "已知发热体总功率（W），且发热体体积均匀发热",
+      "not_applicable_when": [
+        "已知发热体单位体积功率 Q0（W/m^3）而非总功率",
+        "发热不均匀，需定义空间分布函数 Q0(x,y,z)",
+        "表面发热而非体发热（如薄膜加热器）",
+        "发热体体积未知或建模为壳/面（无体积）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "已知单位体积功率", "suggestion": "使用 Heat Source 默认 Q0 模式，直接输入 Q0 值（W/m^3）"},
+        {"scenario": "发热分布不均匀", "suggestion": "在 Q0 字段定义空间函数表达式，如 Q0*exp(-r^2/r0^2)"},
+        {"scenario": "面热源（加热膜）", "suggestion": "使用 Boundary Heat Source 或 Heat Flux (General heat flux, Qb=功率/面积)"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "domain_source_definition"
+    },
+    {
+      "factor": "convective_flux_external_forced_correlation",
+      "judgment": "散热器翅片的对流冷却应使用 Convective Heat Flux 中的 External Forced Convection 关联式，选择 Plate, local transfer coefficient 模式，而非手动指定恒定换热系数 h 或使用 Internal Flow 关联式。这是因为翅片暴露于外部风冷环境（非管道内流），适用外掠平板局部换热系数关联式。模型设定风速 U=8.5 m/s，流动方向坐标 xpl=x，空气温度 Texf=T0=293.15 K。COMSOL 根据入口长度 x 和空气物性自动计算局部 Nu 数，进而得到局部 h = Nu*k_air/x",
+      "evidence_original": "模型指令在 Heat Flux 1 节点中：Flux type=Convective heat flux, Heat transfer coefficient list=External forced convection, 关联式选择 'Plate, local transfer coefficient', xpl=x, U=8.5 [m/s]（对应 8.5m/s 风扇风冷）。边界选择 8 和 9（翅片外表面）",
+      "evidence_inferred": "翅片为悬臂薄壁结构，外表面暴露于风扇气流，本质上属于外部流动。Plate, local transfer coefficient 关联式基于层流外掠平板假设（Re_x < 5e5），适合翅片间通道的流动特征。若使用 Internal Flow 关联式（如管内充分发展流），会高估 h 值约 30-50%。若使用恒定 h 值，则无法捕捉局部 h 随流动方向的变化（x 越短 h 越高）。不使用 Convective Heat Flux 的 Heat Transfer Coefficient 模式（直接指定 h 常数）的原因是这忽略了对流系数的空间变化和风速关联",
+      "implication": "boundary_type: Heat Flux (边界特征), Flux type=Convective heat flux, 关联模式=External forced convection > Plate, local transfer coefficient, xpl=x, U=8.5 [m/s], Texf=T0=293.15 K。不可使用 Internal Flow 关联式或直接指定 h 常数",
+      "confidence": "high",
+      "applicability_condition": "外部强制风冷散热器翅片，流动可近似为外掠平板（附着流、无大分离），风速方向大致平行于翅片表面",
+      "not_applicable_when": [
+        "自然对流（使用 External Natural Convection 关联式）",
+        "回流区或流动分离显著（翅片间通道产生涡旋）",
+        "内部管道流动（翅片间封闭流道——使用 Internal Flow 关联式）",
+        "已知精确 h 值（实验测量或经验值），直接用 Heat transfer coefficient 模式"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "翅片间通道为封闭窄隙", "suggestion": "使用 Internal Flow 关联式中的 Parallel-plate channel 模型，指定通道间距和水力直径"},
+        {"scenario": "自然对流冷却", "suggestion": "选择 External Natural Convection，指定竖直/水平取向和壁面温度或温差"},
+        {"scenario": "已知设计 h 值（工程经验）", "suggestion": "使用 Heat transfer coefficient 模式直接输入 h=50[W/(m^2*K)]，计算更快"},
+        {"scenario": "共轭传热（需同时求流场）", "suggestion": "不要使用关联式，建立完整 CFD 模型（Laminar Flow + Heat Transfer）"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_convective_flux"
+    },
+    {
+      "factor": "symmetry_sector_model_1_16",
+      "judgment": "应利用几何对称性将模型缩减为 1/16 扇区（22.5 度）以大幅降低计算量，并在 4 个对称面上施加 Symmetry 热边界条件（绝热/法向通量为零）。原因是圆柱形散热器具有 8 个翅片和轴向对称性，每个翅片占 360/8/2=22.5 度（考虑中心对称面）。Symmetry 条件是零法向热通量的充分必要条件，等效于绝热边界。几何构建使用 Work Plane 中绘制 360/16=22.5 度扇形 + 翅片截面轮廓 + 拉伸成 5cm 高度，精度足够",
+      "evidence_original": "模型指令在 Geometry 1 中：Circle 扇区角度 = 360/16，Work Plane 上用 Quadratic Bezier 和 Line Segment 构造翅片截面。Symmetry 边界选择 Boundaries 2,3,6,7。结果中创建 Sector 3D 1 数据集：Number of sectors=16, Transformation=Rotation and reflection, 还原完整 3D 视图",
+      "evidence_inferred": "扇区建模假设温度场具有 16 重旋转对称性（8 个翅片 × 2 个半扇），且轴向（高度方向）无几何或载荷变化。若翅片高度方向有非对称冷却条件（如局部遮挡），则对称假设不成立。Sector 3D 后处理仅用于可视化，不影响求解精度",
+      "implication": "geometry: Work Plane + Extrude 构建 1/16 扇区。boundary_type: Symmetry (ht) 应用于 Boundary 2,3,6,7（4 个对称面），法向温度梯度为零。后处理使用 Sector 3D dataset 还原完整视图",
+      "confidence": "high",
+      "applicability_condition": "几何旋转对称（轴对称为特殊情况）、载荷/边界条件对称，且扇区建模不丢失关键传热路径",
+      "not_applicable_when": [
+        "非对称散热器几何（如偏置翅片、非对称布置）",
+        "载荷非对称（局部热源、非对称风冷）",
+        "需要研究周向非均匀性（如翅片失效、局部堵塞）",
+        "仅关注局部接触界面细节（全 3D 可能更直观但计算量大）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "全 3D 模型", "suggestion": "建立完整几何，不设置 Symmetry 边界，直接求解。网格量约 16 倍，适合高精度基准计算"},
+        {"scenario": "2D 轴对称近似", "suggestion": "若翅片高度方向均匀且不研究轴向温度梯度，可用 2D 轴对称模型进一步简化"},
+        {"scenario": "1/2 或 1/4 对称", "suggestion": "若对称性不完全（如 4 翅片），使用 1/8 或 1/4 对称，Symmetry 边界数量相应调整"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "simplification_strategy_geometry"
+    },
+    {
+      "factor": "integration_operator_for_contact_resistance_calculation",
+      "judgment": "必须通过 Integration 非局部耦合算子（intop1）在 Thermal Contact 界面上对传导系数倒数积分，才能准确计算总接触热阻（包括收缩热阻和间隙热阻）。公式：R_constriction = 1 / intop1(ht.tc1.hconstr) [K/W], R_gap = 1 / intop1(ht.tc1.hgap) [K/W]。不能通过探针或点评估获得界面总热阻，因为 hconstr 和 hgap 在界面上随位置变化（边缘效应、压力分布非均匀等），只有面积分才给出等效总热阻",
+      "evidence_original": "模型指令在 Definitions 1 中创建 Integration 1 (intop1)：Source selection > Boundary 5（接触界面）。Study 2 全局评估表达式：1/intop1(ht.tc1.hconstr) 和 1/intop1(ht.tc1.hgap)。结果生成 Constriction Resistance (s, m) 和 Gap Resistance (s, m) 曲面图",
+      "evidence_inferred": "CMY 模型给出的 hconstr 和 hgap 是局部值（W/(m^2*K)），随界面位置参数（如局部间隙宽度）变化。积分算子 intop1 对 Boundary 5 上的各点值进行面积分得到总导纳（W/K），取倒数即总热阻（K/W）。这也是为何必须选择 Boundary 5 作为积分域。若使用平均 h 值乘以面积估算，会丢失边缘效应带来的误差（约 5-15%）",
+      "implication": "preprocessing: Definitions > Integration > intop1, Source Boundary=5（接触界面）。后处理：在 Global Evaluation 中输入表达式 1/intop1(ht.tc1.hconstr) 和 1/intop1(ht.tc1.hgap)，单位 K/W。不可使用点探针或面平均值代替",
+      "confidence": "high",
+      "applicability_condition": "需要精确计算界面总热阻而非局部值，且接触导纳在界面上非均匀分布",
+      "not_applicable_when": [
+        "接触面为等温面（h 均匀），可直接用 h*h*A 计算",
+        "不需要总热阻，仅关注最高温度或界面温度分布",
+        "使用恒定 h 的 Thermal Contact（均匀接触导热系数）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "仅需最高温度评估", "suggestion": "直接使用 Temperature (ht) 默认探针查看最高温，无需 Integration 算子"},
+        {"scenario": "需要接触界面平均温度", "suggestion": "使用 Surface Average 算子 aveop1(intop1(T)) 而非 Integration"},
+        {"scenario": "参数扫描多界面比较", "suggestion": "为每个接触面创建独立 Integration 算子，命名 intop1, intop2 等，分别评估"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "postprocessing_measurement"
+    },
+    {
+      "factor": "mesh_strategy_swept_with_triangular_source",
+      "judgment": "该模型应使用 Free Triangular（自由三角形网格）在端面生成源面网格，再沿高度方向 Swept（扫掠网格）拉伸为六面体/棱柱体网格，而非全自由四面体网格。原因：几何为规则拉伸体（二维截面拉伸 5cm），Swept 可在厚度方向仅划分约 20-30 层，总单元数远低于全四面体网格（约 1/5-1/3），且温度梯度在高度方向远小于径向，不需高密度四面体。Swept 需选择源面（Boundaries 1 和 4）作 Free Triangular，其余边界由 Swept 自动处理",
+      "evidence_original": "模型指令在 Mesh 1 中：先 Free Triangular 1（Boundaries 1 and 4），再 Swept 1（默认设置，Build All）。无其他网格细化设置",
+      "evidence_inferred": "Free Triangular + Swept 是拉伸几何的标准高效网格策略。Boundaries 1（底面）和 4（顶面）为端面，温度/热流在这些面上变化较大，需三角网格捕捉曲面和翅片细节。Swept 沿高度方向仅需少量单元，因为本例温度沿高度方向变化缓慢（见结果描述 'almost constant values in the vertical direction'）。若使用全自由四面体，相同精度下单元约 3-5 倍，求解时间显著增加",
+      "implication": "mesh: sequence (1) Free Triangular on Boundaries 1,4 (源面), (2) Swept (目标域自动识别)。无需边界层网格（棱柱层），因为无需解析流体边界层（无流体计算）",
+      "confidence": "high",
+      "applicability_condition": "几何由一个或一组二维截面沿直线路径拉伸（Extrude/Revolve/Sweep）生成的三维体，且拉伸方向物理量变化较小",
+      "not_applicable_when": [
+        "复杂几何非拉伸体（如自由曲面、拓扑变更），必须使用自由四面体",
+        "高度方向物理量变化剧烈（如热冲击、瞬态前端），需加密 Swept 层数",
+        "共轭传热需流体边界层解析（若包含流体域，需在 Swept 中添加 Boundary Layers）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "几何复杂无法 Swept", "suggestion": "使用 Tetrahedral（自由四面体）网格，配合 Size 节点控制翅片和接触区域的局部细化"},
+        {"scenario": "需更高精度", "suggestion": "在 Free Triangular 的 Size 节点中设置 Maximum element size=翅片厚度的 1/5"},
+        {"scenario": "包含流体域共轭传热", "suggestion": "Swept 中添加 Boundary Layers 节点，在壁面生成 5-8 层棱柱边界层网格"},
+        {"scenario": "参数扫描需快速计算", "suggestion": "适当增大 Free Triangular 的单元尺寸，减少 Swept 层数至 10-15"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "mesh_strategy"
+    },
+    {
+      "factor": "parametric_sweep_strategy_dual_study",
+      "judgment": "参数扫描应将表面粗糙度参数（s, m）和接触压力参数（p, Hmic）分成两个独立 Study 分别进行扫描，而非合并成一个大型全组合扫描。原因是：(1) s,m 与 p,Hmic 属于不同物理量纲的参数组，分别对应表面形貌和力学条件，独立分析便于单独考察两组参数的效应；(2) 两个 Study 各含 11×13=143 和 21×11=231 个参数组合，若合并为 All combinations 则产生 143×231≈33,000 个求解，计算成本不必要；(3) 两组参数在 CMY 公式中为乘积关系，可拆分分析",
+      "evidence_original": "模型指令创建了三个 Study：Study 1（无参数扫描，参考值基准），Study 2（Parametric Sweep: s=range(1,0.2,3)um, m=range(0.06,0.01,0.18)），Study 3（Parametric Sweep: p=range(15,1,35)kPa, Hmic=range(0.2,0.01,0.3)MPa）。Sweep type 均为 All combinations。Study 2 和 3 均关闭 Generate default plots",
+      "evidence_inferred": "双 Study 策略的前提是 s,m 的变化不影响 p,Hmic 扫描的最优解，反之亦然。验证方法：先在窄范围做全四参数扫描确认无强交互作用，再分拆。本案参考论文已证实 CMY 公式中 s,m 和 p,Hmic 对总热阻的影响近似可加和（additive），拆分合理",
+      "implication": "study_setup: Study 1 (基准无扫描) + Study 2 (参数=s,m) + Study 3 (参数=p,Hmic)。每个 Parametric Sweep 使用 All combinations（全组合），参数值用 range() 函数输入。后续 Global Evaluation 需分别对应 Study 2/Solution 2 和 Study 3/Solution 3",
+      "confidence": "medium",
+      "applicability_condition": "多组参数属于不同物理范畴，且已知或假设组间交互作用弱，可独立分析",
+      "not_applicable_when": [
+        "参数间存在强耦合（如 p 影响接触面积进而影响 m 的有效值）",
+        "需要精确最优组合（此时需单一大规模全组合扫描）",
+        "参数数量少（< 4 个），全组合求解成本可接受",
+        "使用参数化后处理或 DOE 方法（响应面、Sobol 敏感性分析）需要统一数据集"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "参数交互作用可能显著", "suggestion": "先做少参数全组合探索扫描（各 3-5 个水平），确认交互作用强度后决定是否拆分"},
+        {"scenario": "需要响应面模型", "suggestion": "合并为单 Study 生成完整数据集，导出结果后在外部分析工具构建响应面"},
+        {"scenario": "计算资源充足", "suggestion": "合并单 Study 扫描，使用 'All combinations' 一次性计算所有参数组合，但开启 Continue on error 防止部分组合发散导致失败"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "study_design_parametric_sweep"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransfer",
+        "domain": "heat_transfer",
+        "sub_domain": "thermal_contact_resistance",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "HeatSource",
+            "type": "domain",
+            "label_cn": "热源（封装体）",
+            "parameters": {
+              "HeatSourceMode": {"expression": "Heat rate", "source": "user_specified", "evidence": "已知总功率 5W 而非体热源密度", "confidence": "high"},
+              "P0": {"expression": "5", "unit": "W", "source": "user_specified", "evidence": "封装体总发热 5W", "confidence": "high"}
+            },
+            "rationale": "硅封装体（Domain 1）均匀发热，等效体热源密度 ~3.18e5 W/m^3"
+          },
+          {
+            "feature_name": "HeatFlux",
+            "type": "boundary",
+            "label_cn": "对流冷却（翅片）",
+            "mode": {"BoundaryCondition": "ConvectiveHeatFlux", "correlation": {"type": "ExternalForcedConvection", "subtype": "PlateLocalTransferCoefficient", "source": {"source": "COMSOL_builtin", "evidence": "外掠平板局部换热关联式，用于翅片外表面强制风冷", "confidence": "high"}}},
+            "parameters": {
+              "xpl": {"expression": "x", "source": "user_specified", "evidence": "流动方向坐标，用于计算局部 Nusselt 数", "confidence": "high"},
+              "U": {"expression": "8.5", "unit": "m/s", "source": "user_specified", "evidence": "风扇冷却风速 8.5 m/s", "confidence": "high"},
+              "Texf": {"expression": "T0", "source": "parameter", "evidence": "全局参数 T0=293.15 K", "confidence": "high"}
+            },
+            "rationale": "翅片外表面（Boundaries 8,9）在 8.5 m/s 风冷下的强制对流传热，使用局部外掠平板关联式自动计算空间变化的 h"
+          },
+          {
+            "feature_name": "ThermalContact",
+            "type": "boundary",
+            "label_cn": "热接触（封装-散热器界面）",
+            "mode": {"BoundaryCondition": "ThermalContact", "hg_model": "ParallelPlateGapGasConductance", "source": {"source": "user_specified", "evidence": "CMY 关联式接触导纳 + 平行板间隙气体导纳", "confidence": "high"}},
+            "parameters": {
+              "sigma_asp": {"expression": "s", "source": "parameter", "evidence": "全局参数 s，表面粗糙度，范围 1-3um", "confidence": "high"},
+              "masp": {"expression": "m", "source": "parameter", "evidence": "全局参数 m，粗糙度斜率，范围 0.06-0.18", "confidence": "high"},
+              "p": {"expression": "p", "source": "parameter", "evidence": "全局参数 p，接触压力，范围 15-35 kPa", "confidence": "high"},
+              "Hc": {"expression": "Hmic", "source": "parameter", "evidence": "全局参数 Hmic，铝微硬度 0.2-0.3 MPa", "confidence": "high"},
+              "kgap": {"expression": "0.031", "unit": "W/(m*K)", "source": "user_specified", "evidence": "间隙气体（空气）导热系数", "confidence": "high"},
+              "pgap": {"expression": "50", "unit": "Torr", "source": "user_specified", "evidence": "间隙气体压力 50 Torr（~6666 Pa）", "confidence": "high"},
+              "alpha": {"expression": "0.78", "unit": "1", "source": "user_specified", "evidence": "气体适应系数（accommodation coefficient）", "confidence": "high"}
+            },
+            "rationale": "接触界面（Boundary 5）封装与散热器间的热接触。h = hconstriction + hgap。hconstriction 由 CMY 公式计算，hgap 由平行板间隙气体模型计算。参数 s, m, p, Hmic 由参数扫描变化"
+          },
+          {
+            "feature_name": "Symmetry",
+            "type": "boundary",
+            "label_cn": "对称边界",
+            "parameters": {},
+            "rationale": "1/16 扇区模型的 4 个对称面（Boundaries 2,3,6,7），法向温度梯度为零，等效绝热"
+          },
+          {
+            "feature_name": "ThermalInsulation",
+            "type": "boundary",
+            "label_cn": "热绝缘（默认）",
+            "parameters": {},
+            "rationale": "所有未指定 BC 的边界（包括上下端面、翅片侧面等）默认 Thermal Insulation，即零法向热通量。符合模型描述 'The extremities of the device are thermally insulated'"
+          }
+        ]
+      }
+    ],
+    "couplings": [],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver_sequence_hints": [
+        {
+          "step_type": "stationary",
+          "physics_tags": ["ht"],
+          "description": "纯热传导稳态求解（无流场耦合），使用默认 Direct 求解器（PARDISO 或 MUMPS）"
+        }
+      ],
+      "solver_details": {
+        "solver_type": "Stationary Direct Solver (PARDISO/MUMPS)",
+        "reason": "纯热传导问题（无流体），自由度少，Direct 求解器稳定可靠，参数扫描时可重用分解矩阵加速"
+      },
+      "mesh_hints": {
+        "element_type": "Prism/Hexahedral (Swept)",
+        "source_mesh": "Free Triangular on end faces (Boundaries 1, 4)",
+        "sweep_layers": "~20-30 (默认由 Distribution 节点自动分配)",
+        "note": "使用 Free Triangular + Swept 策略可显著降低单元数。若需提高精度，加密源面 Free Triangular 的最大单元尺寸。无需边界层网格（无流体域）"
+      },
+      "parametric_sweep_settings": {
+        "study_2": {
+          "parameters": {"s": "range(1,0.2,3)", "m": "range(0.06,0.01,0.18)"},
+          "sweep_type": "All combinations",
+          "num_combinations": 143
+        },
+        "study_3": {
+          "parameters": {"p": "range(15,1,35)", "Hmic": "range(0.2,0.01,0.3)"},
+          "sweep_type": "All combinations",
+          "num_combinations": 231
+        }
+      }
+    }
+  },
+  "key_parameters": {
+    "p": {"description": "接触压力 Contact pressure", "value": "25", "unit": "kPa", "notes": "参考值 25 kPa, 参数扫描范围 15-35 kPa"},
+    "Hmic": {"description": "铝微硬度 Aluminum microhardness", "value": "0.25", "unit": "MPa", "notes": "参考值 0.25 MPa, 参数扫描范围 0.2-0.3 MPa"},
+    "s": {"description": "表面粗糙度 Surface roughness", "value": "2", "unit": "um", "notes": "参考值 2 um, 参数扫描范围 1-3 um"},
+    "m": {"description": "表面粗糙度斜率 Surface roughness slope", "value": "0.12", "unit": "1", "notes": "参考值 0.12, 参数扫描范围 0.06-0.18"},
+    "T0": {"description": "环境温度 / 冷却空气温度", "value": "293.15", "unit": "K"},
+    "patm": {"description": "环境大气压", "value": "1", "unit": "atm", "notes": "1 atm = 1.0133e5 Pa"},
+    "P0": {"description": "封装体总发热功率", "value": "5", "unit": "W"},
+    "U_air": {"description": "冷却风扇风速", "value": "8.5", "unit": "m/s"},
+    "kgap": {"description": "间隙气体导热系数（空气）", "value": "0.031", "unit": "W/(m*K)"},
+    "pgap": {"description": "间隙气体压力", "value": "50", "unit": "Torr", "notes": "50 Torr ≈ 6666 Pa, 低于大气压"},
+    "alpha": {"description": "气体适应系数 Accommodation coefficient", "value": "0.78", "unit": "1"},
+    "c1": {"description": "Vickers 关联系数 Vickers correlation coefficient", "value": "6.23", "unit": "GPa"},
+    "c2": {"description": "Vickers 尺寸指数 Vickers size index", "value": -0.23, "unit": "1"},
+    "sigma_0": {"description": "参考粗糙度 Reference roughness", "value": "1", "unit": "um"},
+    "package_radius": {"description": "封装体（硅圆柱）半径", "value": "1", "unit": "cm"},
+    "package_height": {"description": "封装体（硅圆柱）高度", "value": "5", "unit": "cm"},
+    "heat_sink_radius": {"description": "散热器总半径（含翅片）", "value": "2", "unit": "cm", "notes": "从轴线到翅片外缘 2 cm"},
+    "num_fins": {"description": "翅片数量", "value": 8, "unit": "1"},
+    "sector_angle": {"description": "扇区角度（1/16 模型）", "value": "22.5", "unit": "deg", "notes": "360/16"},
+    "package_material": {"description": "封装体材料", "value": "Silicon", "unit": ""},
+    "heat_sink_material": {"description": "散热器材料", "value": "Aluminum", "unit": ""},
+    "contact_conductivity_ks": {"description": "接触导热系数 Contact conductivity", "value": "auto", "unit": "W/(m*K)", "notes": "由铝和硅的导热系数调和平均自动计算"}
+  },
+  "results_summary": {
+    "reference_temperature_profile": "翅片近风扇端温度约 483 K，远端（对侧）约 489 K，温升约 190-196 K（相对环境 293.15 K）",
+    "key_finding_1": "收缩热阻 R_constriction 随接触压力 p 增大而减小（正相关），随微硬度 Hmic 增大而增大（负相关）。此与 CMY 理论一致：p 增大使触点接触面积扩大，Hc 降低使材料更柔软易变形",
+    "key_finding_2": "间隙热阻 R_gap 对表面粗糙度 sigma 和粗糙度斜率 m 敏感。sigma 增大使间隙宽度增大、hgap 降低、R_gap 增大；m 的影响在小 sigma 时显著，在高 sigma 时趋近常数",
+    "key_finding_3": "收缩热阻 R_constriction 与 sigma/m 比值相关（hconstriction ~ m/sigma），平滑度增加（m 增大或 sigma 减小）改善接触导热",
+    "key_finding_4": "本 3D 模型与 Ref.1 的 2D 简化模型存在数值差异：3D 模型中接触导热路径存在轴向扩散，2D 模型忽略了此效应，接触热阻值约差 5-15%",
+    "key_finding_5": "粗糙度斜率 m 对间隙导纳 hgap 的影响沿竖直方向几乎恒定，说明 m 主要通过影响收缩导纳 hconstriction 来影响总热阻",
+    "method_comparison": "参数扫描生成的 constriction resistance 和 gap resistance 曲面图与 Ref.1 文献 Fig.4-7 定性一致，验证了 CMY 关联式在 COMSOL 中的正确实现"
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "电子封装-散热器界面热阻分析及优化",
+      "接触压力和表面粗糙度对散热效率的影响评估",
+      "大功率 LED 灯具的散热器-基板接触热阻建模",
+      "IGBT 模块与散热器的热接触性能分析",
+      "CMY 关联式在商用有限元软件中的验证与教学",
+      "参数化扫描在接触传热问题中的设计应用"
+    ],
+    "similar_cases": [
+      "chip_cooling_001（单一芯片铝散热器强制空冷，常用 Convective Heat Flux + 恒定 h）",
+      "circuit_board_forced_3d_001（PCB 板多芯片强制对流冷却，共轭传热耦合）",
+      "microchannel_heat_sink_001（微通道散热器共轭传热，不同量级的热管理）"
+    ],
+    "complementary_cases": [
+      "heat_sink_conjugate_ht（散热器共轭传热案例，更详细的流体-固体耦合分析）",
+      "induction_heating_001（感应加热中的热接触建模）",
+      "bracket_thermal（结构-热耦合中的接触热阻）"
+    ],
+    "limitations": [
+      "粗糙度 m 独立性假设：CMY 中 m 和 sigma 作为独立参数输入，实际两者高度相关",
+      "无 TIM 层：现实封装中常用导热硅脂/TIM，本模型为干接触（dry contact）假设",
+      "无流体共轭传热：对流换热使用关联式而非 CFD 求解，无法捕捉翅片间流场细节（如局部涡旋、速度不均匀性）",
+      "恒定冷却条件：实际风冷中 8.5 m/s 风速在翅片高度方向非均匀分布",
+      "无辐射传热：高温端 490 K 时辐射不可完全忽略（~10% 量级贡献）",
+      "材料各向同性假设：铝和硅的导热系数假设为各向同性常数，真实硅材料具有温度依赖性",
+      "接触界面无热膨胀效应：温度变化引起的热应力可能影响接触压力和实际接触面积"
+    ]
+  }
+}

@@ -1,0 +1,343 @@
+{
+  "case_id": "circuit_board_forced_3d_001",
+  "source": {
+    "application_library_path": "Heat_Transfer_Module/Power_Electronics_and_Electronic_Cooling/circuit_board_forced_3d",
+    "pdf_document": "docs/heat_transfer/circuit_board_forced_3d/models.heat.circuit_board_forced_3d.pdf",
+    "reference": "COMSOL Application Library 6.0 — Heat Transfer Module: Convection Cooling of Circuit Boards — 3D Forced Convection. Based on A. Ortega, 'Air Cooling of Electronics: A Personal Perspective 1981-2001,' IEEE SEMITHERM Symposium, 2002."
+  },
+  "scene_tags": {
+    "physics_domain": "heat_transfer",
+    "sub_domain": "conjugate_heat_transfer",
+    "coupling": "forced_convection_conjugate_ht",
+    "geometry_type": "3D_PCB_with_multiple_ICs",
+    "dimension": "3D",
+    "study_type": "stationary",
+    "application": "circuit_board_forced_cooling"
+  },
+
+  "expert_judgments": [
+    {
+      "factor": "inlet_velocity_profile_custom_parabolic",
+      "judgment": "PCB 板间通道入口不应使用 Fully Developed Flow 模式，而应使用 Velocity 入口并手动定义抛物线型速度分布。原因是通道为不对称几何（一侧 PCB 板、一侧对称面），标准充分发展流模式假设对称截面，在此不适用。该模型的抛物线分布表达式为 u = -4e4*umax*z*(0.01-z)[1/m^2]，其中 umax=1m/s，z 为与板面距离，0.01m=10mm 为板间距。该分布中心速度最大、板面为零，符合层流剖面特征",
+      "evidence_original": "模型指令在 Inlet 边界（Boundary 29）选择 Velocity 而非 FullyDevelopedFlow，手动输入 u0 向量：x 分量 = '-4e4*umax*z*(0.01-z)[1/m^2]'，y=0，z=0。PDF 说明中明确列出抛物线公式 uy = 4z'(1-z')(-umax)，z'=z/10mm",
+      "evidence_inferred": "Fully Developed Flow 模式需要轴对称或均匀截面，而本模型通道为 10mm 间隙的单侧板面通道、另一侧为 Symmetry 边界，非标准管道截面。Agent 不能自动使用 FullyDevelopedFlow，必须通过自定义 Velocity 入口实现非对称抛物线分布",
+      "implication": "boundary_type: Inlet (spf), mode=Velocity, u0 vector with user-defined parabolic expression. 不能使用 FullyDevelopedFlow 模式",
+      "confidence": "high",
+      "applicability_condition": "非对称通道截面（单侧壁面、另一侧对称/滑移边界），或入口速度分布为非标准抛物线（如有横向不均匀性）",
+      "not_applicable_when": [
+        "对称截面管道（矩形/圆形），可使用 FullyDevelopedFlow 模式直接指定 Uav",
+        "入口流动非层流（湍流入口需不同速度分布）",
+        "入口段效应不可忽略（需延长入口段显式建模）",
+        "仅需工程估算、不关心入口精确分布"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "对称截面管道（矩形风道、圆管）", "suggestion": "使用 FullyDevelopedFlow 入口模式，直接指定 Uav（平均速度），更简单且精度足够"},
+        {"scenario": "入口速度已知但不充分发展", "suggestion": "使用 Velocity 入口，直接输入测量的 u0/v0/w0 值"},
+        {"scenario": "入口有风扇/风机", "suggestion": "使用 Mass Flow 入口（已知流量）或 Pressure 入口（已知风扇压升）配合风扇曲线"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_inlet_profile"
+    },
+    {
+      "factor": "volume_heat_source_multi_chip",
+      "judgment": "多芯片发热应使用域级 Heat Source 节点，以体热源密度 Q0（W/m^3）形式施加，而非总功率 Heat Rate 模式或面热通量。各芯片功率由 q_source = 1W/(20mm*20mm*2mm) = 1.25e6 W/m^3 统一给定，4 个芯片总功率 4W",
+      "evidence_original": "模型建立 IC 域选择（Domains 3-6），Heat Source 节点中 Q0 字段输入参数 q_source=1.25e6 W/m^3。4 个 IC 通过 Array 操作生成，共享同一材料（Silicon）和同一热源设置",
+      "evidence_inferred": "体热源 Q0 模式适合均匀发热的芯片体积，且多个相同芯片可使用同一 q_source 参数。若各芯片功率不同，则需为每个芯片创建独立 Heat Source 节点。不可使用 Heat Rate（总功率）模式的原因是该模式下 P0 设定值和域选择绑定，若域体积不一致则单位体积热源密度不同",
+      "implication": "boundary_type: Heat Source (domain), 参数 Q0=q_source=1.25e6[W/m^3]，选择域=IC(所有芯片域)。多芯片同功率时用统一参数，异功率时需分组",
+      "confidence": "high",
+      "applicability_condition": "多个同尺寸、同功率芯片均匀分布于 PCB 板面，发热均匀分布于芯片体积内",
+      "not_applicable_when": [
+        "芯片尺寸不同或功率不同（需分组或独立设置 Heat Source）",
+        "发热分布不均匀（需定义 Q0(x,y,z) 空间分布函数）",
+        "芯片为表面发热而非体发热（如薄膜加热器，应使用 Boundary Heat Source 或 Heat Flux）",
+        "已知芯片结-壳热阻和壳温而非总功率"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "各芯片功率不同", "suggestion": "为每组功率不同的芯片创建独立 Explicit 选择 + 独立 Heat Source 节点，分别指定 Q0"},
+        {"scenario": "芯片有热点（局部高功率密度）", "suggestion": "在 Heat Source 的 Q0 字段定义空间分布函数，如 Q0*exp(-((x-x0)^2+(y-y0)^2)/r0^2)"},
+        {"scenario": "已知表面热流密度", "suggestion": "使用 Boundary Heat Source（Qb, W/m^2）在芯片顶面施加"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "domain_source_definition"
+    },
+    {
+      "factor": "open_boundary_for_outflow_region",
+      "judgment": "在流道顶部使用 Open Boundary（开放边界）替代传统 Outlet（出口）条件是合理的，因为顶部边界允许流体自由进出（取决于局部压力梯度），更真实地模拟 PCB 板间通道与环境大空间的连接",
+      "evidence_original": "模型在 spf 接口和 ht 接口的 Boundary 5 同时设置 Open Boundary：spf 的 Open Boundary 使用默认设置（法向应力=0），ht 的 Open Boundary 指定 Tustr=T0=300K。该边界并非传统 Outlet",
+      "evidence_inferred": "Open Boundary 允许流体双向流动（流出或吸入），适用于计算域截断处非严格出口的情况。在本模型中，板间通道顶部与外界大气连通，可能存在局部回流。若使用严格 Outlet（p=0），则强制所有流体仅流出，可能不真实。ht 接口的 Open Boundary 设置 Tustr 确保当流体流入时带入环境温度",
+      "implication": "boundary_type: Open Boundary (spf + ht)，spf 默认设置（法向应力=0），ht 指定 Tustr=T0。不可与 Outlet 混淆",
+      "confidence": "high",
+      "applicability_condition": "计算域截断处存在流体双向流动可能性（回流、吸入），或边界处非严格出口（如开放通道、通风口、与大气连通的区域）",
+      "not_applicable_when": [
+        "严格出口（流动方向单一，无回流可能）— 应使用 Outlet",
+        "封闭管道系统（无与外部连通的开放边界）",
+        "需要精确控制出口压力值（使用 Outlet 指定 p0）",
+        "出口处存在复杂物理过程（如相变、化学反应）需特殊处理"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "严格出口且无回流", "suggestion": "使用 Outlet 边界，指定 p0=0（相对压力），简单可靠"},
+        {"scenario": "出口有背压", "suggestion": "使用 Outlet 边界，p0 设为目标背压值（如风扇压降）"},
+        {"scenario": "同时需要热边界条件", "suggestion": "Outflow（ht 接口）+ Outlet（spf 接口）组合，或 Open Boundary 同时满足两者"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_outflow_choice"
+    },
+    {
+      "factor": "periodic_condition_for_board_stack",
+      "judgment": "PCB 两侧面应使用 Periodic Condition（周期性条件）来模拟无限堆叠的电路板阵列，避免对每个板层显式建模，大幅降低计算量",
+      "evidence_original": "模型在 ht 接口的 Boundaries 3 和 7 设置周期性条件。几何描述明确：'the model accounts for multiple chips and boards corresponding to the boards configuration shown in Figure 1'。Symmetry 用于板中心线（A 线）和两板之间的中间面（B 线）",
+      "evidence_inferred": "周期性条件基于假设：各层 PCB 板的热边界条件完全相同（均匀堆叠、相同芯片布局、相同风冷条件）。若板堆叠的边缘层（顶层或底层）与中间层散热条件不同（如边缘层一侧暴露于环境空间），则周期性条件不适用",
+      "implication": "boundary_type: Periodic Condition (ht)，选择边界为 PCB 两侧面（Boundaries 3, 7）。无需额外参数设置。spf 接口通过 Symmetry 实现",
+      "confidence": "high",
+      "applicability_condition": "无限/大量堆叠的相同 PCB 板层，中间层板两侧条件对称且等同",
+      "not_applicable_when": [
+        "板堆叠数量少（如 < 3 层），边缘效应不可忽略",
+        "各层板的边界条件不同（如不同热源分布、不同风速）",
+        "顶层/底层暴露于不同环境（如机箱壁面、辐射环境）",
+        "仅单块板分析（无需堆叠近似）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "少量板层但需考虑边缘效应", "suggestion": "显式建模全部板层和通道，在顶层/底层设真实边界条件（对流/辐射/壁面）"},
+        {"scenario": "仅单块板", "suggestion": "无需周期性条件，在板两侧设 Symmetry 或 Wall 即可"},
+        {"scenario": "需量化边缘效应影响程度", "suggestion": "同时建 3 层模型（顶层+中间+底层）对比周期性条件结果，确定误差范围"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "simplification_strategy_geometry"
+    },
+    {
+      "factor": "symmetry_unit_cell_reduction",
+      "judgment": "利用 Symmetry 边界将模型缩减为单元胞（unit cell），在板中心线（A 线）和板间中间面（B 线）处设置对称边界，将计算量降低至原来的 1/4 或更少",
+      "evidence_original": "模型在 spf 接口的 Boundaries 4 和 35 设置 Symmetry 条件。几何描述中明确标出 Line A（board centerline）和 Line B（mid-plane between boards）为对称线。原始 PCB 阵列宽度 30mm，单元胞宽度 15mm（半宽）",
+      "evidence_inferred": "对称边界假设：温度场和速度场在对称面两侧完全对称，法向梯度为零。该假设在对称中心线和中间面严格成立的前提是：两侧的芯片排布和冷却条件完全一致。如果芯片在板宽方向不对称布置，则不能使用对称简化",
+      "implication": "boundary_type: Symmetry (spf + ht)，选择 Boundaries 4, 35。法向速度为零，法向通量为零。降低网格量约 50-75%",
+      "confidence": "high",
+      "applicability_condition": "几何对称、载荷对称、边界条件对称的模型（温度场/流场在对称面两侧镜像对称）",
+      "not_applicable_when": [
+        "几何不对称（板宽方向芯片排布非对称）",
+        "热源不对称（板面两侧热源功率不同）",
+        "边界条件不对称（如单侧有辐射加热、单侧有风扇）",
+        "流动可能产生非对称涡旋结构（如通道雷诺数较高时的非对称分离）",
+        "需要研究芯片排布对温度场对称性的影响"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "非对称几何/载荷", "suggestion": "建立完整几何模型，不使用对称简化"},
+        {"scenario": "不确定对称性是否成立", "suggestion": "先建立完整模型验证对称性，确认后在后续分析中使用对称简化节省计算"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "simplification_strategy_geometry"
+    },
+    {
+      "factor": "temperature_dependent_air_properties",
+      "judgment": "强制对流共轭传热中，空气的密度、黏度、导热系数和比热容必须设为温度相关，以保证浮力和对流强度计算的准确性。弱可压缩 Navier-Stokes 方程依赖此设置",
+      "evidence_original": "模型使用 Built-in 'Air' 材料（含温度依赖属性），PDF 明确说明 'The model treats air properties as temperature dependent'。参数表中包含 patm=1[atm] 用于空气物性计算",
+      "evidence_inferred": "温度变化范围从入口 300K 到芯片最高温度可能 ~340K（ΔT≈40K），空气黏度变化约 10%、导热系数变化约 8%。如使用常物性假设，对流换热系数 h 的误差可达 15-20%。弱可压缩公式（Weakly Compressible Navier-Stokes）自动考虑密度随温度变化，但需要温度依赖的材料属性输入",
+      "implication": "material_setting: Air (mat1) 使用内置温度依赖材料，spf 接口使用 Weakly Compressible 公式（默认在共轭传热预定义耦合中启用）",
+      "confidence": "high",
+      "applicability_condition": "强制对流中温度变化 > 10K，或需要准确计算浮力/自然对流贡献的场景",
+      "not_applicable_when": [
+        "恒温流动（等温、温差 < 5K），常物性假设足够",
+        "非空气流体（水、油等液体，其温度依赖性不同但通常仍然重要）",
+        "密度变化可忽略的不可压缩流动（封闭系统、等温）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "小温差（ΔT < 5K）", "suggestion": "使用常物性空气，计算更快，误差 < 5%"},
+        {"scenario": "需要精确收敛比较", "suggestion": "先跑常物性模型得到初值，再启用温度依赖材料作为最终计算"},
+        {"scenario": "高温环境（>200°C）", "suggestion": "注意内置空气材料属性适用范围，必要时查表外推"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "material_setting"
+    },
+    {
+      "factor": "segregated_solver_with_anderson_acceleration",
+      "judgment": "流-热全耦合问题应使用 Segregated（分离式）求解器而非 Fully Coupled（全耦合），并通过 Anderson Acceleration 加速收敛。分离式求解器分别求解流动和温度子问题，内存需求更低且对大规模 3D 问题更稳定",
+      "evidence_original": "模型指令在 Stationary Solver 1 > Segregated 1 中将 Stabilization and acceleration 从默认的 'Automatic（Newton）' 改为 'Anderson acceleration'",
+      "evidence_inferred": "Anderson acceleration 通过存储前几步的残差向量构造更好的迭代更新方向，对弱非线性耦合问题（流动-传热耦合，非线性主要来自温度依赖性物性）收敛速度显著优于固定点迭代。若使用 Fully Coupled 求解器，内存需求大致为 Segregated 的 2-3 倍（因同时求解所有自由度），且对于 3D 模型可能导致内存溢出",
+      "implication": "solver_setting: Study > Stationary > Solver Configurations > Stationary Solver 1 > Segregated 1 > Anderson acceleration。不可使用 Fully Coupled 求解器（除非网格很小或内存充足）",
+      "confidence": "high",
+      "applicability_condition": "多物理场耦合度中等（非强非线性耦合）的大规模 3D 问题，尤其是流-热耦合",
+      "not_applicable_when": [
+        "耦合度极强且收敛困难的强非线性问题（需 Fully Coupled 的 Newton 迭代）",
+        "小规模 2D 问题（内存不是限制因素，Fully Coupled 更稳定）",
+        "温度依赖性极强（如相变、伴随化学反应），需更高阶的耦合策略",
+        "使用参数化扫描且需保证每个参数点收敛稳定时"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "收敛困难（残差不下降）", "suggestion": "先尝试 Anderson acceleration 的 damping factor 降低至 0.5 或使用 Automatic（Newton）模式。若仍不收敛，切换到 Fully Coupled"},
+        {"scenario": "内存充裕且收敛快", "suggestion": "使用 Fully Coupled + Newton 求解器，收敛速度更快（迭代次数更少），但每步更慢"},
+        {"scenario": "参数化扫描大参数范围", "suggestion": "使用 Segregated + Anderson acceleration，从前一参数点解作初始值，逐步扫描"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "solver_strategy"
+    }
+  ],
+
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransfer",
+        "domain": "heat_transfer",
+        "sub_domain": "conjugate_heat_transfer",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "HeatSource",
+            "type": "domain",
+            "label_cn": "域热源（芯片）",
+            "parameters": {
+              "Q0": {"expression": "q_source", "source": "user_specified", "evidence": "参数定义：q_source = 1.25e6 W/m^3 = 1W/(20mm*20mm*2mm)", "confidence": "high"}
+            },
+            "rationale": "4 个芯片 IC 均匀体热源，总功率 4×1W=4W"
+          },
+          {
+            "feature_name": "Inflow",
+            "type": "boundary",
+            "label_cn": "热流入（入口）",
+            "parameters": {
+              "Tustr": {"expression": "T0", "source": "user_specified", "evidence": "参数定义 T0=300K，环境空气温度", "confidence": "high"}
+            },
+            "rationale": "指定入口处流入空气的温度为环境温度"
+          },
+          {
+            "feature_name": "OpenBoundary",
+            "type": "boundary",
+            "label_cn": "热开放边界",
+            "parameters": {
+              "Tustr": {"expression": "T0", "source": "user_specified", "evidence": "参数定义 T0=300K", "confidence": "high"}
+            },
+            "rationale": "顶部开放边界，流入时带入环境温度，流出时热量随流体排出"
+          },
+          {
+            "feature_name": "PeriodicCondition",
+            "type": "boundary",
+            "label_cn": "周期性条件",
+            "parameters": {},
+            "rationale": "模拟 PCB 无限堆叠阵列，两侧面温度周期一致"
+          }
+        ]
+      },
+      {
+        "tag": "spf",
+        "comsol_interface": "LaminarFlow",
+        "domain": "fluid_dynamics",
+        "sub_domain": "weakly_compressible_flow",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Inlet",
+            "type": "boundary",
+            "label_cn": "速度入口",
+            "mode": {"BoundaryCondition": "Velocity", "source": {"source": "user_specified", "evidence": "自定义抛物线速度分布，非 FullyDevelopedFlow 模式", "confidence": "high"}},
+            "parameters": {
+              "u0": {"expression": "-4e4*umax*z*(0.01-z)[1/m^2]", "source": "user_specified", "evidence": "抛物线速度剖面，umax=1m/s，z 为距板面距离", "confidence": "high"}
+            },
+            "rationale": "非对称板间通道的自定义层流抛物线入口"
+          },
+          {
+            "feature_name": "OpenBoundary",
+            "type": "boundary",
+            "label_cn": "开放边界",
+            "parameters": {},
+            "rationale": "允许流体双向进出，模拟与大气连通"
+          },
+          {
+            "feature_name": "Symmetry",
+            "type": "boundary",
+            "label_cn": "对称边界",
+            "parameters": {},
+            "rationale": "板中心线与板间中间面的对称简化"
+          },
+          {
+            "feature_name": "Wall",
+            "type": "boundary",
+            "label_cn": "壁（无滑移）",
+            "mode": {"WallCondition": "NoSlip", "source": {"source": "default", "confidence": "high"}},
+            "parameters": {},
+            "rationale": "PCB 板面和 IC 表面的无滑移固壁条件（默认应用于所有未指定 BC 的边界）"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "from_tag": "spf",
+        "to_tag": "ht",
+        "coupling_type": "conjugate_heat_transfer",
+        "direction": "full_coupled",
+        "rationale": "共轭传热双向全耦合：速度场通过对流影响温度场，温度通过密度/黏度变化影响速度场（弱可压缩）。使用 COMSOL 预定义 Conjugate Heat Transfer 多物理场耦合节点自动实现"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver_sequence_hints": [
+        {
+          "step_type": "stationary",
+          "physics_tags": ["spf", "ht"],
+          "description": "流-热全耦合稳态求解，使用 Segregated + Anderson acceleration"
+        }
+      ],
+      "solver_details": {
+        "solver_type": "Segregated",
+        "acceleration": "Anderson acceleration",
+        "reason": "降低 3D 共轭传热模型的内存需求，加速收敛"
+      },
+      "mesh_hints": {
+        "element_size": "Coarse（Physics-controlled mesh）",
+        "note": "教程使用 Coarse 网格作为教学演示；实际工程分析建议使用 Fine 或 Finer 并添加边界层网格（至少 3-5 层棱柱层）"
+      }
+    }
+  },
+
+  "key_parameters": {
+    "q_source": {"description": "芯片体热源密度", "value": "1.25e6", "unit": "W/m^3", "notes": "等效 1W/(20mm*20mm*2mm)，4 芯片总功率 4W"},
+    "T0": {"description": "环境空气温度 / 入口温度", "value": "300", "unit": "K"},
+    "patm": {"description": "环境大气压", "value": "1", "unit": "atm", "notes": "1 atm = 1.0133e5 Pa"},
+    "umax": {"description": "入口最大速度（抛物线中心速度）", "value": "1", "unit": "m/s"},
+    "board_length": {"description": "PCB 板长度（流动方向）", "value": "130", "unit": "mm"},
+    "board_width": {"description": "PCB 板宽度（单元胞）", "value": "15", "unit": "mm", "notes": "原始宽度 30mm，对称简化后 15mm"},
+    "board_thickness": {"description": "PCB 板厚度", "value": "2", "unit": "mm"},
+    "chip_size": {"description": "芯片尺寸（长×宽）", "value": "20×20", "unit": "mm"},
+    "chip_thickness": {"description": "芯片厚度", "value": "2", "unit": "mm"},
+    "board_spacing": {"description": "板间距（流道高度）", "value": "10", "unit": "mm"},
+    "num_chips": {"description": "芯片数量（沿流向）", "value": 4, "unit": "1"},
+    "total_power": {"description": "芯片总功率", "value": "4", "unit": "W", "notes": "4 颗芯片 × 1W"},
+    "flow_regime": {"description": "流动状态", "value": "laminar", "unit": "", "notes": "基于板间距 10mm 和 umax=1m/s，Re ~ 660，保证层流"},
+    "fluid": {"description": "冷却流体", "value": "air", "unit": "", "notes": "温度依赖属性"},
+    "board_material": {"description": "PCB 材料", "value": "FR4", "unit": ""},
+    "chip_material": {"description": "芯片材料", "value": "Silicon", "unit": ""}
+  },
+
+  "results_summary": {
+    "max_temperature_rise": "~20-35 K（低于自然对流场景）",
+    "temperature_distribution": "沿流向温度逐渐升高，下游芯片温度高于上游",
+    "channeling_effect": "板间间隙流道效应导致 IC 表面附近流速降低，削弱冷却效果",
+    "velocity_profile": "抛物线型层流分布，板面无滑移，中间面速度最大",
+    "temperature_gradient": "强制对流下板面温差较自然对流更平缓",
+    "key_finding": "强制对流可将芯片温升降低 20-35K（相对自然对流），但流道间隙效应使 IC 表面局部流速偏低，不能简单按平均流速估算散热"
+  },
+
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "PCB 板级强制风冷散热分析",
+      "多芯片排布对热性能影响评估",
+      "板间距优化的参数化研究",
+      "电子设备系统级冷却方案设计",
+      "共轭传热中流动-传热耦合机制教学"
+    ],
+    "similar_cases": [
+      "chip_cooling_001（单一芯片铝散热器强制空冷）",
+      "heat_sink_conjugate_ht（散热器-封装共轭传热）",
+      "circuit_board_nat_2d（PCB 板 2D 自然对流冷却）"
+    ],
+    "complementary_cases": [
+      "thermal_contact_package_001（芯片散热接触热阻建模）",
+      "disk_stack_heat_sink_001（板级热分析+薄壳导热）"
+    ],
+    "limitations": [
+      "层流假设：入口 umax=1m/s，Re~660，确认为层流。若 Re > 2000 需改用湍流模型",
+      "忽略辐射传热：模型未包含表面辐射，若芯片温度高或外壳温度低时辐射贡献不可忽视",
+      "忽略热接触热阻：芯片与 PCB 间假设理想热接触，实际焊点/粘合层有额外热阻",
+      "对称/周期性近似：最外层 PCB 与中间层散热条件实际存在差异"
+    ]
+  }
+}

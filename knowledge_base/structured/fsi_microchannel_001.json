@@ -1,0 +1,439 @@
+{
+  "case_id": "fsi_microchannel_001",
+  "source": {
+    "application_library_path": "COMSOL_Application_Libraries/Fluid_Dynamics/FSI/fsi_microchannel",
+    "pdf_document": "docs/fsi/fsi_microchannel_001.pdf",
+    "reference": "COMSOL Multiphysics Application Library — Fluid-Structure Interaction in a Microchannel"
+  },
+  "scene_tags": {
+    "physics_domain": "fluid_dynamics",
+    "sub_domain": "microfluidics_fsi",
+    "coupling": "fluid_structure_interaction",
+    "geometry_type": "microchannel_with_obstacle",
+    "dimension": "2D",
+    "study_type": "stationary",
+    "application": "microfluidic_device"
+  },
+  "expert_judgments": [
+    {
+      "factor": "fsi_coupling_method",
+      "judgment": "在微流道 FSI 问题中，必须使用 COMSOL 内置的 '流体-结构相互作用 (fsi)' 多物理场耦合接口，而非手动加载两个物理场再通过耦合节点连接。因为该接口自动管理了 '动网格 (Moving Mesh) + 边界对 (FSI Boundary Pair)' 的全部内部设置，包括: (a) 将流体的边界载荷加载到固体边界上; (b) 将结构位移传递给动网格; (c) 同步更新流体域的网格。手动耦合极易遗漏 '边界载荷方向更新' 和 '网格位移平滑' 两个环节，导致大变形时求解发散。",
+      "evidence_original": "COMSOL FSI 接口文档: fsi 耦合接口自动创建 Boundary Load (在固体侧) 和 Moving Mesh (ALE) 的位移边界条件，并在流体-固体界面上强制位移连续和张量应力平衡。",
+      "evidence_inferred": "微尺度流道中 Re~1，流固耦合程度中等 (变形 ~1um)，但障碍物宽度仅 5um，变形量与特征尺寸比达 20%，属于有限变形。有限变形下必须使用 ALE + 全耦合求解器，而手动设置的边界载荷若缺乏 '跟随边界法向更新' 机制，在变形更新后力的方向会偏离实际物理。",
+      "implication": "建模时直接选择 Multiphysics > Fluid-Structure Interaction (fsi) 接口，它会自动添加 laminar flow + solid mechanics + moving mesh 三个节点，并在接口下方生成 FSI 耦合节点。无需再单独添加耦合。",
+      "confidence": "high",
+      "applicability_condition": "双向流-固耦合，固体变形有限但非破坏性",
+      "not_applicable_when": [
+        "仅需单向耦合（流体压力传递到固体但不反馈回流体域）",
+        "固体变形极小 (<0.1% 特征尺寸)，网格更新可忽略"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "仅需单向耦合",
+          "suggestion": "使用固体力学中的 '压力 (Pressure)' 边界条件加载稳态流场结果，不激活 Moving Mesh"
+        },
+        {
+          "scenario": "变形极小且仅关心固体应力",
+          "suggestion": "冻结流体网格，直接用 '边界载荷 (Boundary Load)' 施加压力，不用 ALE"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "物理场耦合策略"
+    },
+    {
+      "factor": "fsi_interface_condition",
+      "judgment": "FSI 交界面的网格位移边界条件必须设为 '位移连续'，不可将固体侧设为固定约束再在流体侧强加滑移。COMSOL 的 FSI 接口在交界面上默认强制两个条件: (a) 位移连续: u_solid = u_mesh; (b) 应力平衡: σ_fluid · n = σ_solid · n。其中位移连续通过 Moving Mesh 的 '位移约束' 子节点传递固体位移到流体网格域。假如在固体侧额外添加了 '固定约束 (Fixed Constraint)'，会直接覆盖 FSI 耦合的位移条件，导致固体无法变形。",
+      "evidence_original": "COMSOL 知识库: 'When an FSI interface is used, the displacement continuity is automatically applied on the boundary. Adding a Fixed Constraint on the same boundary will override it.'",
+      "evidence_inferred": "用户在设置 FSI 时常见错误为: 先设置了固体域，然后习惯性地将固体障碍物的根部设为 '固定约束'，同时忘记了 FSI 界面本身已经接管了边界条件；或者在 FSI 界面边界上重叠添加了其他力学条件。由于 COMSOL 中边界条件的叠加规则是 '后添加的节点如果作用在同一自由度上，将覆盖前一个'，这会导致 FSI 耦合失效。",
+      "implication": "建模时: 障碍物根部（固定端）不需要另设 Fixed Constraint——如果根部不在 FSI 接口边界上，需要手动设置；但对于 FSI 界面上的边界，绝对不要添加任何其他力学约束。正确的做法是在 '固体力学 > 固定约束' 节点中仅选择障碍物基底边界，而不是 FSI 交界面。",
+      "confidence": "high",
+      "applicability_condition": "使用 FSI 多物理场接口建模双向耦合",
+      "not_applicable_when": [
+        "固体侧不参与耦合（如流体仅作用于刚性障碍物）",
+        "使用手动耦合而非 FSI 接口"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要人工确认 FSI 边界是否被覆盖",
+          "suggestion": "在求解前运行 '检查 (Check)' 功能，查看 Equation View 确认自由度的约束状态"
+        }
+      ],
+      "criticality": "critical",
+      "methodology_tag": "边界条件冲突排查"
+    },
+    {
+      "factor": "inlet_velocity_profile",
+      "judgment": "微流道入口(Re~1)应设 '充分发展的层流入口 (Fully Developed Laminar Inflow)' 边界条件，而非均匀速度入口 (Inflow/Velocity with uniform profile)。因为 Re<10 时入口段长度 L_entry ~ 0.05*Re*D_h，对于 100um 高的微流道 L_entry 约 5-10um，与器件总长可能不可忽略。使用充分发展剖面(抛物线形)可以在入口边界处直接获得满足 Navier-Stokes 方程的物理剖面，避免了入口段多余的过渡，使结果更快收敛且更准确。",
+      "evidence_original": "COMSOL 中 Laminar Flow 物理场提供了入口边界条件选项: 'Velocity' (type: Laminar Inflow / Fully developed flow)。该边界假设入口为泊肃叶流动，给出抛物线速度分布。",
+      "evidence_inferred": "Re~1 时惯性项微弱，流动是典型的蠕动流 (creeping flow)，入口段长度仅 ~10um。虽然短，但对于几十微米量级的微流道来说不可忽略。如果使用均匀速度入口，COMSOL 仍会通过入口附近的求解自动过渡到物理剖面，但这增加了局部网格需求和迭代次数。对于 FSI 问题，任何额外的求解开销都应避免，因为 ALE 动网格本身已大幅增加非线性迭代的计算代价。",
+      "implication": "入口边界选择 'Inlet > Velocity > Laminar Inflow' 并指定平均流速（或流量）。注意 Laminar Inflow 选项需要用户提供平均速度，同时确保入口边界后有足够的直通道段（至少 2 倍高度）以维持该剖面。",
+      "confidence": "high",
+      "applicability_condition": "低雷诺数微流道 (Re<10)，入口远离上游干扰",
+      "not_applicable_when": [
+        "入口紧接弯管或障碍物（剖面被严重扰动）",
+        "Re>100 时入口段占主导，此时应在入口前加延长段而非使用理论剖面"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "入口距离障碍物极近 (<2h)，剖面被严重扰动",
+          "suggestion": "在入口前延伸一个 5-10h 长度的直通道段，仍然使用 Laminar Inflow，让求解器自行发展到物理剖面"
+        },
+        {
+          "scenario": "均匀剖面用于简化",
+          "suggestion": "使用 'Velocity' 边界条件 (uniform) 并在入口前添加足够长的入口段"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "入口边界条件选择"
+    },
+    {
+      "factor": "outlet_pressure_condition",
+      "judgment": "微流道出口应设 '压力出口 (Pressure > Pressure, p=0)' 并勾选 '抑制回流 (Suppress Backflow)'。对于低 Re 微流道，出口压力设为 0 是最广泛的参考压力基准。但 FSI 场景中障碍物变形可能扰动下游流动、产生局部回流，因此必须勾选 Suppress Backflow 以防止回流导致的数值发散。若不勾选，当出口边界出现回流速度时，Navier-Stokes 方程在该边界将失去适定性，求解器容易报告 '找不到解' 或出现非物理解。",
+      "evidence_original": "COMSOL Laminar Flow 物理场: Outlet 节点有 'Pressure' 条件，子选项含 'Suppress backflow' (内部实现: 在出口弱形式中增加法向粘性应力项以缓解回流的不适定性)。",
+      "evidence_inferred": "FSI 中障碍物尾流区有非定常旋涡脱落趋势。虽然稳态求解器尝试找定常解，但在计算过程的中间迭代步，流场经常出现暂态回流。没有 Suppress Backflow 时，Newton 迭代的 Jacobian 矩阵在这些回流区域会奇异化，导致求解失败。由于 Suppress Backflow 只増加微量的耗散项，对最终解的影响可忽略 (<0.1%)，但能极大提高鲁棒性。",
+      "implication": "建模时在 Outlet 节点选择 'Pressure' 条件，设 p=0，勾选 'Suppress backflow (用弱约束形式)'。对 FSI 问题建议始终勾选。",
+      "confidence": "high",
+      "applicability_condition": "稳态求解且出口可能产生回流的低 Re 微流道",
+      "not_applicable_when": [
+        "出口有物理上的严格单向出流（如连接至真空环境）",
+        "使用瞬态求解且出口边界远离扰动区 (>20Dh)"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "瞬态模拟中出口回流真实物理存在",
+          "suggestion": "将出口移动至更下游的位置，或者使用 'Open Boundary' 条件"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "出口边界条件数值稳定性"
+    },
+    {
+      "factor": "wall_boundary_layer",
+      "judgment": "微流道壁面应设 '无滑移 (No Slip)' 边界条件，并在壁面附近至少布置 3-5 层边界层网格(边界层增长率 1.1-1.2)。尽管 Re~1 时边界层厚度与流道高度相当，但 FSI 问题中障碍物表面附近的剪切应力传递是驱动固体变形的关键载荷来源。若壁面网格过粗，壁面剪切应力 t_w = μ*(du/dy) 的计算误差可达 30% 以上，直接影响障碍物变形预测精度。对于 Re~1 微流道，可接受的第一层网格厚度为 ~0.5um (壁面 y+ ~ 0.01-0.05)。",
+      "evidence_original": "COMSOL 用户指南: 'For low Re flows, a structured boundary layer mesh is still beneficial for accurate wall shear stress prediction'。CFD 标准实践: 边界层精度要求 y+<1 对层流渗透性边界即可，但剪切应力定量要求第一层网格在速度梯度最大处足够密。",
+      "evidence_inferred": "虽然低 Re 流动中扩散主导，边界层较厚，但障碍物宽度仅 5um，其侧面的剪切应力梯度很大。障碍物变形的驱动力包含表面压力和粘性剪切两部分。若 No Slip 边界上的网格无法解析近壁速度剖面的曲率，积分得到的剪切力误差直接造成变形预测偏低。此外，在 FSI 界面处，网格还需要传递位移，粗糙的壁面网格会加剧 ALE 网格扭曲。",
+      "implication": "使用 '边界层网格' (Boundary Layer Mesh) 在通道壁面和 FSI 界面附近添加 3-5 层棱柱层，第一层厚度 0.2-0.5um，增长率 1.15。自由三角形/四边形网格在该处的最大尺寸不超过 2um。",
+      "confidence": "medium",
+      "applicability_condition": "FSI 中固体变形由流体力(含剪切力)驱动",
+      "not_applicable_when": [
+        "障碍物变形仅由压力驱动（如薄膜变形，表面积为纯垂向受力）",
+        "不需要定量精度（如仅概念验证）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "剪切力贡献可忽略的纯压力驱动场景",
+          "suggestion": "壁面不需要密集边界层网格，标准自由网格即可，但需确保 FSI 界面位移光滑"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "网格策略"
+    },
+    {
+      "factor": "ale_mesh_smoothing_for_large_deformation",
+      "judgment": "在障碍物变形 ~1um (相对域尺寸 1%) 的情况下，COMSOL 默认的 'Winslow 平滑 (Winslow Smoothing)' 通常足够，但建议改为 '超弹性平滑 (Hyperelastic Smoothing)' 并设置 '刚度系数 (Stiffness) > 10'。因为 FSI 交界面局部运动较大（相对该处单元尺寸，可能达到单元边长的 50%），Winslow 平滑基于 Laplace 方程，在大变形下易产生网格畸变甚至负雅可比。Hyperelastic 平滑通过引入非线性刚度来抵抗扭曲，对微流道中细长障碍物周围保持网格质量至关重要。",
+      "evidence_original": "COMSOL Moving Mesh 节点: Smoothing type 选项包含 Laplace、Winslow、Hyperelastic、Yeoh 四种。对于固体大变形 FSI，推荐 Hyperelastic 或 Yeoh。",
+      "evidence_inferred": "障碍物 5um 宽、100um 高流道，障碍物位于流道中央。其两侧的流体域网格在障碍物弯曲时受到强烈剪切变形。Winslow 平滑在线性弹性变形范围内有效，但当变形使网格偏斜超过 45° 时，单元 Jacobian 行列式趋向于零。Hyperelastic 平滑基于 neo-Hookean 模型，重新将单元分布转化为非线性问题求解，显著减少网格扭曲区域面积。",
+      "implication": "在 Moving Mesh 节点中将 Smoothing type 从默认的 Winslow 改为 Hyperelastic，或使用 'Yeoh (Stiffness factor 10-100)'。同时确保 FSI 界面处的网格初始质量足够好（最小单元质量 >0.3）。如果局部网格仍然严重扭曲，考虑添加局部 '自动重新剖分网格 (Automatic Remeshing)'。",
+      "confidence": "high",
+      "applicability_condition": "FSI 中固体变形最大位移超过该处单元尺寸的 20%",
+      "not_applicable_when": [
+        "变形极小 (<0.1% 特征尺寸, 或相对单元尺寸 <5%)",
+        "网格质量始终良好且 Winslow 可通过求解"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "极高变形（>50% 特征尺寸）",
+          "suggestion": "使用 '自动重新剖分 (Automatic Remeshing)' + 瞬态求解，或者在变形极限区域使用重叠网格或浸入边界法"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "动网格稳定性"
+    },
+    {
+      "factor": "solver_strategy_for_fsi",
+      "judgment": "对于低 Re 微流道稳态 FSI，求解器策略应选择 '全耦合 (Fully Coupled)' 而非 '分离式 (Segregated)'。Fully Coupled 使用 Newton 或拟 Newton 方法同时更新所有自由度（速度、压力、位移、网格位移），对强双向耦合问题收敛更快。Segregated 方法虽然内存更少，但逐个求解物理场的交替迭代在变形 -0.5um 以上时容易振荡不收敛。但需要注意的是，Fully Coupled 需要良好的初值——建议先用 '固体力学关闭 (关掉 Solid Mechanics)' 的纯流体求解获得流场初值，再激活 FSI 做全耦合计算。",
+      "evidence_original": "COMSOL FSI 指南: 'For strongly coupled problems the Fully Coupled solver is recommended. It may require more memory per iteration but typically needs fewer iterations.'",
+      "evidence_inferred": "障碍物弹性模量 ~1MPa，流体力约 10-100Pa 量级，变形约 1um，即反馈强度中等。但障碍物宽 5um、高 20-50um，其弯曲刚度和流体力的耦合在 Newton 迭代中呈非线性。Segregated 方法在每次迭代间只传递接口变量而不更新 Jacobian 的耦合块，易产生信息滞后，条件差时发散。两步法初始化策略 (Segregated 流场 → Fully Coupled FSI) 结合了两者的优势。",
+      "implication": "建模时在 '研究 > 求解器配置 > 求解器 1' 中: (1) 将求解器设为 '全耦合'，默认恒定 Newton 或自动 Newton； (2) 在 '因变量 > 初始值' 中导入纯流体流场作为初值； (3) 开启 '辅助扫描 (Auxiliary Sweep)' 逐步增加入口流速或弹性模量参数，以避免大跳跃收敛失败。",
+      "confidence": "high",
+      "applicability_condition": "稳态强耦合 FSI，变形量中等 (特征尺寸的 1-20%)",
+      "not_applicable_when": [
+        "弱耦合（如极小变形），分离式求解效率更高",
+        "瞬态 FSI 且时间步很小，此时分离式每步可能更稳定"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "内存受限 (8GB 以下) 的大网格模型",
+          "suggestion": "使用 Segregated 求解器，增加 '阻尼 (Damping)' 因子至 0.5-0.7，并启用 'Anderson Acceleration' 加速收敛"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "求解器策略"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "spf",
+        "comsol_interface": "Laminar Flow (spf)",
+        "domain": "流体域 (微流道内部)",
+        "equation_form": "Stationary (不可压缩 Navier-Stokes, Re~1)",
+        "boundary_conditions": [
+          {
+            "feature_name": "入口速度 (Inlet)",
+            "type": "Fully Developed Laminar Inflow",
+            "selection": "入口边界 (channel inlet)",
+            "parameters": {
+              "U_avg": "1e-3 [m/s] (对应 Re~1)",
+              "entry_length": "0 [m] (假设入口前无入口段)"
+            },
+            "notes": "使用抛物线型速度剖面；平均速度根据 Re = ρ*U*D_h/μ 计算，D_h = 2*H (平行平板)"
+          },
+          {
+            "feature_name": "出口压力 (Outlet)",
+            "type": "Pressure",
+            "selection": "出口边界 (channel outlet)",
+            "parameters": {
+              "p0": "0 [Pa]",
+              "suppress_backflow": "true (启用弱约束稳定化)"
+            },
+            "notes": "勾选 Suppress Backflow 以避免中间迭代步的回流发散"
+          },
+          {
+            "feature_name": "壁面 (Wall)",
+            "type": "No Slip",
+            "selection": "所有通道壁面边界 (上下壁面)",
+            "parameters": {
+              "wall_condition": "No slip"
+            },
+            "notes": "壁面边界层网格至少 3-5 层"
+          }
+        ]
+      },
+      {
+        "tag": "solid",
+        "comsol_interface": "Solid Mechanics (solid)",
+        "domain": "固体域 (柔性障碍物)",
+        "equation_form": "Stationary (线弹性, E~1MPa, nu~0.45)",
+        "boundary_conditions": [
+          {
+            "feature_name": "固定约束 (Fixed Constraint)",
+            "type": "Fixed",
+            "selection": "障碍物基底边界 (根部)",
+            "parameters": {
+              "constrained_degrees_of_freedom": "All (ux, uy, uz)"
+            },
+            "notes": "仅选择基底边界，绝不可选择 FSI 交界面边界"
+          },
+          {
+            "feature_name": "边界载荷 (Boundary Load)",
+            "type": "Total Force (来自流体)",
+            "selection": "FSI 交界面 (由 fsi 耦合自动设置)",
+            "parameters": {
+              "load_type": "Stress (来自 Laminar Flow)",
+              "apply_on": "流体侧压力 + 粘性应力",
+              "direction": "自动取交界面的法向和切向分量"
+            },
+            "notes": "此节点由 fsi 多物理场接口自动创建，无需手动添加"
+          }
+        ]
+      },
+      {
+        "tag": "ale",
+        "comsol_interface": "Moving Mesh (ALE)",
+        "domain": "流体域 (包括 FSI 交界面上的网格运动)",
+        "equation_form": "Stationary (使用 Hyperelastic 平滑)",
+        "boundary_conditions": [
+          {
+            "feature_name": "网格位移 (Mesh Displacement)",
+            "type": "自由变形 (Prescribed Mesh Displacement)",
+            "selection": "FSI 交界面 (boundary with solid)",
+            "parameters": {
+              "dx": "u (从固体力学获取)",
+              "dy": "v",
+              "dz": "w",
+              "displacement_variable": "solid.u, solid.v, solid.w"
+            },
+            "notes": "该节点由 fsi 耦合自动设置，强制网格位移等于固体位移"
+          },
+          {
+            "feature_name": "网格位移约束 (Mesh Displacement Restriction)",
+            "type": "固定边界",
+            "selection": "通道入口、出口、上下壁面",
+            "parameters": {
+              "dx": "0",
+              "dy": "0"
+            },
+            "notes": "入口和出口边界通常设为零位移，但允许切向滑移的可能选项需要考虑"
+          },
+          {
+            "feature_name": "平滑类型 (Smoothing Settings)",
+            "type": "Hyperelastic / Yeoh",
+            "selection": "全局 (对整个 Moving Mesh 域)",
+            "parameters": {
+              "smoothing_type": "Hyperelastic",
+              "stiffness_factor": "10-50",
+              "stiffening_exponent": "3"
+            },
+            "notes": "大变形时应从默认的 Winslow 切换到 Hyperelastic"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "tag": "fsi",
+        "comsol_interface": "Fluid-Structure Interaction (fsi)",
+        "type": "Multiphysics 耦合",
+        "coupled_interfaces": ["spf (Laminar Flow)", "solid (Solid Mechanics)", "ale (Moving Mesh)"],
+        "coupling_boundaries": "FSI 交界面 (流-固交界面)",
+        "coupling_variables": {
+          "fluid_to_solid": "流体应力 (spf.p * n + spf.mu * (grad(u)+grad(u)^T) · n) → 固体边界载荷",
+          "solid_to_fluid": "固体位移 (solid.u, solid.v, solid.w) → 动网格位移边界"
+        },
+        "solver_config": {
+          "coupling_strength": "强耦合 (双向)",
+          "iteration_scheme": "全耦合 Newton (Fully Coupled)",
+          "damping_factor": "0.7-0.9 (若高阻尼则降低)",
+          "jacobian_update": "每次迭代更新 (Every iteration, Always)",
+          "tolerance": "1e-4 (相对容差)",
+          "max_iterations": "50"
+        },
+        "notes": "FSI 接口是实现双向耦合的最小化入口，内部自动管理耦合边界条件"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver_sequence": [
+        {
+          "step": 1,
+          "description": "纯流体稳态求解 (初始化流场)",
+          "active_physics": ["spf"],
+          "solver_type": "Segregated (或 Fully Coupled 带更宽松容差)",
+          "notes": "将 solid 接口临时禁用或设置为耦合未激活，先获得流场初值"
+        },
+        {
+          "step": 2,
+          "description": "全耦合 FSI 稳态求解",
+          "active_physics": ["spf", "solid", "ale", "fsi"],
+          "solver_type": "Fully Coupled (Newton)",
+          "initial_values": "使用上一步的流场解",
+          "auxiliary_sweep": "建议启用，逐步扫描入口速度从 0.1U 到 U"
+        }
+      ],
+      "advanced_settings": {
+        "automatic_remeshing": "若网格扭曲超过阈值则启用",
+        "geometric_nonlinearity": "开启 (大变形)",
+        "relative_tolerance": "1e-4",
+        "absolute_tolerance": "1e-6",
+        "maximum_iterations": "50"
+      }
+    }
+  },
+  "key_parameters": {
+    "geometry": {
+      "channel_height": "100 [um]",
+      "channel_length": "500-1000 [um] (建议 10-20 倍高度)",
+      "obstacle_width": "5 [um]",
+      "obstacle_height": "20-50 [um] (从基底延伸，FSI 交界面为自由端)",
+      "obstacle_position": "距入口 200-300 [um] (保证入口段充分发展)"
+    },
+    "fluid_properties": {
+      "density": "1000 [kg/m^3] (水)",
+      "dynamic_viscosity": "1e-3 [Pa*s] (水)",
+      "temperature": "293.15 [K] (等温)",
+      "flow_regime": "层流 (Re ~ 1)"
+    },
+    "solid_properties": {
+      "young_modulus": "1 [MPa] (柔性聚合物/PDMS 量级)",
+      "poisson_ratio": "0.45 [1] (近不可压，PDMS ~0.49)",
+      "density": "1000 [kg/m^3] (与水接近)",
+      "material_model": "线弹性 (小应变但有限变形)",
+      "geometric_nonlinearity": "on"
+    },
+    "flow_parameters": {
+      "reynolds_number": "~1 (基于通道高度和平均流速)",
+      "average_inlet_velocity": "~1e-3 [m/s] (取决于 Re=1)",
+      "pressure_drop": "~10-100 [Pa] (通道全长)"
+    },
+    "mesh_parameters": {
+      "max_element_size_fluid": "5 [um] (通道内部)",
+      "max_element_size_wall": "2 [um] (壁面附近)",
+      "boundary_layers": "3-5 层",
+      "first_layer_thickness": "0.3-0.5 [um]",
+      "boundary_layer_growth_rate": "1.15",
+      "max_element_size_solid": "1 [um] (障碍物内部至少 3-5 单元跨宽度)",
+      "total_dofs_estimate": "50000-150000 (取决于网格密度)"
+    }
+  },
+  "results_summary": {
+    "expected_outputs": [
+      {
+        "variable": "障碍物最大变形 (Maximum Displacement)",
+        "expected_value": "~1 [um]",
+        "range": "0.5-3 [um] (取决于 Re 和 E 的设定)",
+        "unit": "um",
+        "significance": "关键输出指标，用于验证 FSI 耦合是否正确"
+      },
+      {
+        "variable": "流场速度分布 (Velocity Field)",
+        "expected_value": "抛物线型 + 障碍物附近扰动",
+        "range": "0-1.5*U_avg",
+        "unit": "m/s",
+        "significance": "验证入口剖面发展和障碍物对流动的扰动（加速效应）"
+      },
+      {
+        "variable": "压力分布 (Pressure Field)",
+        "expected_value": "沿流向线性下降 + 过障碍物局部压降增量",
+        "range": "0-100 [Pa]",
+        "unit": "Pa",
+        "significance": "用于验证微流道中压降和障碍物引起的额外压降"
+      },
+      {
+        "variable": "应力分布 (von Mises Stress in Solid)",
+        "expected_value": "障碍物根部应力最大",
+        "range": "0.1-10 [kPa]",
+        "unit": "kPa",
+        "significance": "根部为应力集中区，用于判断结构失效风险"
+      },
+      {
+        "variable": "网格质量 (Mesh Quality)",
+        "expected_value": "所有单元最小质量 > 0.1",
+        "range": "0-1",
+        "unit": "-",
+        "significance": "ALE 大变形后需确认网格质量未严重下降"
+      }
+    ],
+    "validation_method": {
+      "mesh_independence": "粗/中/细三组网格比较最大变形，差异 <5% 可认为网格收敛",
+      "solver_validation": "两步法 (纯流场 → FSI) 检查中间结果物理合理性",
+      "benchmark": "可与非 FSI 刚性障碍物结果对比压力场和速度场的一致性"
+    }
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "微流道柔性阀门/泵阀的流固耦合分析",
+      "微流道中柔性传感器的变形-流动响应",
+      "生物微流道中细胞/颗粒变形通过窄通道 (类比障碍物)",
+      "柔性微结构阵列 (如微针、微柱) 在流动中的弯曲",
+      "Lab-on-a-chip 中柔性歧管的流-固相互作用"
+    ],
+    "similar_cases": [
+      {
+        "case_id": "fsi_valve_002",
+        "relationship": "同属 FSI 领域但结构为悬臂阀，入口条件不同",
+        "key_difference": "阀门入口需考虑动态打开过程的瞬态求解"
+      },
+      {
+        "case_id": "microchannel_particle_001",
+        "relationship": "同样是微流道 + 障碍物，但颗粒为刚性且跟踪轨迹",
+        "key_difference": "无需双向 FSI 耦合，使用 Particle Tracing 模块"
+      },
+      {
+        "case_id": "fsi_membrane_003",
+        "relationship": "薄膜变形 FSI，驱动机制相似但几何为薄壳",
+        "key_difference": "使用 Shell 接口而非 Solid Mechanics，变形机制以弯曲为主"
+      }
+    ]
+  }
+}

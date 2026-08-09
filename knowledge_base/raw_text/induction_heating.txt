@@ -1,0 +1,323 @@
+--- Page 1 ---
+© 2 0 1 2  C O M S O L
+ 1 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R  
+Inductive Heating of a Copper 
+Cylinder
+Introduction
+The induced currents in a copper cylinder produce heat, and when the temperature 
+rises, the electric conductivity of the copper changes. Solving the heat transfer 
+simultaneously with the field propagation is therefore crucial for an accurate 
+description of this process.
+The heating caused by the induced currents is called inductive heating. Generally 
+heating due to currents is also called resistive heating or ohmic heating.
+A challenge in induction heating is that the high current in the induction coils requires 
+active cooling. This can be obtained by making the coil conductors hollow and 
+circulating water inside. Even for rather modest flow rates, the coolant flow becomes 
+highly turbulent which makes the heat transfer between conductor and fluid very 
+efficient. This model illustrates a simplified way of modeling water cooling based on 
+the assumption of turbulent flow and instantaneous mixing.
+For mechanical support and electrical insulation, the cylinder and coil are embedded 
+in FR4 composite material.
+Model Definition
+The system to be solved is given by
+where ρ is the density, Cp is the specific heat capacity, k is the thermal conductivity, and 
+Q is the inductive heating.
+The electric conductivity of copper, σ, is given by the expression
+jωσ T
+(
+)A
+∇
+μ 1
+– ∇
+A
+×
+(
+)
+×
++
+=
+ρCp t
+∂
+∂T
+∇k T
+∇
+⋅
+–
+Q T A
+,
+(
+)
+=
+σ
+ρ0 1
+α T
+T0
+–
+(
+)
++
+(
+)
+[
+]
+---------------------------------------------------
+=
+
+--- Page 2 ---
+2 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R © 2 0 1 2  C O M S O L
+where ρ0 is the resistivity at the reference temperature T0 = 293 K, α is the 
+temperature coefficient of the resistivity, and T is the actual temperature in the domain. 
+The time average of the inductive heating over one period, is given by
+The coil conductor is cooled by a turbulent water flow in an internal cooling channel. 
+This is emulated by a combination of a high effective thermal conductivity and a 
+homogenized out-of-plane convective loss term:
+where 
+ is the water mass flow, Tin is the water inlet temperature, r is the radial 
+coordinate and A is the cross-section area of the cooling channel.
+Q
+2--σ E 2
+=
+Qc
+t
+d
+dMCp Tin
+T
+–
+(
+)
+2πrA
+----------------------------------------
+=
+t
+d
+dM
+
+--- Page 3 ---
+© 2 0 1 2  C O M S O L
+ 3 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R  
+Results and Discussion
+The temperature after 10 h is shown in Figure 1 below. The average temperature of 
+the copper cylinder has increased from 293 K to 346 K during this time. The current 
+in the coil has an amplitude of 2 kA.
+Figure 1: Temperature distribution after 10 h.
+
+--- Page 4 ---
+4 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R © 2 0 1 2  C O M S O L
+Figure 2: The plot shows the temperature evolution in the center of the copper cylinder and 
+in the cooling channel.
+Model Library path: ACDC_Module/Electromagnetic_Heating/
+inductive_heating
+Modeling Instructions
+M O D E L  W I Z A R D
+1 Go to the Model Wizard window.
+2 Click the 2D axisymmetric button.
+3 Click Next.
+4 In the Add physics tree, select Heat Transfer>Electromagnetic Heating>Induction 
+Heating (ih).
+5 Click Next.
+
+--- Page 5 ---
+© 2 0 1 2  C O M S O L
+ 5 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R  
+6 Find the Studies subsection. In the tree, select Preset Studies>Frequency-Transient.
+7 Click Finish.
+G L O B A L  D E F I N I T I O N S
+Parameters
+1 In the Model Builder window, right-click Global Definitions and choose Parameters.
+2 In the Parameters settings window, locate the Parameters section.
+3 In the table, enter the following settings:
+G E O M E T R Y  1
+Rectangle 1
+1 In the Model Builder window, under Model 1 right-click Geometry 1 and choose 
+Rectangle.
+2 In the Rectangle settings window, locate the Size section.
+3 In the Width edit field, type 0.2.
+4 In the Height edit field, type 0.5.
+5 Locate the Position section. In the z edit field, type -0.25.
+6 Click the Build Selected button.
+Rectangle 2
+1 In the Model Builder window, right-click Geometry 1 and choose Rectangle.
+2 In the Rectangle settings window, locate the Size section.
+3 In the Width edit field, type 0.03.
+4 In the Height edit field, type 0.1.
+5 Locate the Position section. In the z edit field, type -0.05.
+Name
+Expression
+Description
+I0
+2e3[A]
+Current
+T0
+293[K]
+Reference temperature
+r0
+1.754e-8[ohm*m]
+Resistivity at T=T0
+alpha
+0.0039[1/K]
+Temperature coefficient
+Rc
+5[mm]
+Cooling channel radius
+Ac
+pi*Rc^2
+Cooling channel x-section
+Mt
+1[kg/min]
+Cooling water mass flow rate
+Tin
+10[degC]
+Cooling water inlet temperature
+
+--- Page 6 ---
+6 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R © 2 0 1 2  C O M S O L
+6 Click the Build Selected button.
+Circle 1
+1 Right-click Geometry 1 and choose Circle.
+2 In the Circle settings window, locate the Size and Shape section.
+3 In the Radius edit field, type 0.01.
+4 Locate the Position section. In the r edit field, type 0.05.
+5 Click the Build Selected button.
+Circle 2
+1 In the Model Builder window, right-click Circle 1 and choose Duplicate.
+2 In the Circle settings window, locate the Size and Shape section.
+3 In the Radius edit field, type Rc.
+4 Click the Build Selected button.
+Form Union
+In the Model Builder window, under Model 1>Geometry 1 right-click Form Union and 
+choose Build Selected.
+M A T E R I A L S
+Material Browser
+1 In the Model Builder window, under Model 1 right-click Materials and choose Open 
+Material Browser.
+2 In the Material Browser window, locate the Materials section.
+3 In the tree, select Built-In>FR4 (Circuit Board).
+4 Right-click and choose Add Material to Model from the menu.
+5 In the Model Builder window, right-click Materials and choose Open Material Browser.
+6 In the Material Browser window, locate the Materials section.
+7 In the tree, select AC/DC>Copper.
+8 Right-click and choose Add Material to Model from the menu.
+Copper
+1 In the Model Builder window, under Model 1>Materials click Copper.
+2 Select Domains 2 and 3 only.
+Material Browser
+1 In the Model Builder window, right-click Materials and choose Open Material Browser.
+
+--- Page 7 ---
+© 2 0 1 2  C O M S O L
+ 7 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R  
+2 In the Material Browser window, locate the Materials section.
+3 In the tree, select Built-In>Water, liquid.
+4 Right-click and choose Add Material to Model from the menu.
+Water, liquid
+1 In the Model Builder window, under Model 1>Materials click Water, liquid.
+2 Select Domain 4 only.
+The water material does not contain the electric permittivity and the magnetic 
+permeability so add those values.
+3 In the Material settings window, locate the Material Contents section.
+4 In the table, enter the following settings:
+I N D U C T I O N  H E A T I N G
+Use three separate Induction Heating Model features. The first one models the 
+temperature-dependent electrical conductivity of the metal in the copper using 
+linearized resistivity. The second node, for the FR4 domain, has a constant 
+conductivity taken from the Material Library. Use an induction heating model with 
+high thermal conductivity to mimic the efficient heat transport in turbulent flow.
+Induction Heating Model 1
+1 In the Model Builder window, under Model 1>Induction Heating click Induction 
+Heating Model 1.
+2 In the Induction Heating Model settings window, locate the Conduction Current 
+section.
+3 From the σ list, choose Linearized resistivity.
+4 From the Tref list, choose User defined. In the associated edit field, type T0.
+5 From the α list, choose User defined. In the associated edit field, type alpha.
+6 From the ρ0 list, choose User defined. In the associated edit field, type r0.
+Induction Heating Model 2
+1 In the Model Builder window, right-click Induction Heating and choose Induction 
+Heating Model.
+2 Select Domain 1 only.
+Property
+Name
+Value
+Relative permittivity
+epsilonr
+Relative permeability
+mur
+
+--- Page 8 ---
+8 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R © 2 0 1 2  C O M S O L
+Induction Heating Model 3
+1 Right-click Induction Heating and choose Induction Heating Model.
+2 Select Domain 4 only.
+3 In the Induction Heating Model settings window, locate the Heat Conduction section.
+4 From the k list, choose User defined. In the associated edit field, type 1e3.
+Single-Turn Coil Domain 1
+1 Right-click Induction Heating and choose the domain setting Magnetic 
+Fields>Single-Turn Coil Domain.
+2 Select Domain 3 only.
+3 In the Single-Turn Coil Domain settings window, locate the Single-Turn Coil Domain 
+section.
+4 In the Icoil edit field, type I0.
+Temperature 1
+1 Right-click Induction Heating and choose the boundary condition Heat 
+Transfer>Temperature.
+2 Select Boundaries 2, 7, and 9 only.
+3 In the Temperature settings window, locate the Temperature section.
+4 In the T0 edit field, type T0.
+Heat Source 1
+1 Right-click Induction Heating and choose the domain setting Heat Transfer>Heat 
+Source.
+2 Select Domain 4 only.
+3 In the Heat Source settings window, locate the Heat Source section.
+4 In the Q edit field, type Mt*ih.Cp*(Tin-T)/(2*pi*r*Ac).
+M E S H  1
+In the Model Builder window, under Model 1 right-click Mesh 1 and choose Build All.
+S T U D Y  1
+Step 1: Frequency-Transient
+1 In the Model Builder window, expand the Study 1 node, then click Step 1: 
+Frequency-Transient.
+2 In the Frequency-Transient settings window, locate the Study Settings section.
+
+--- Page 9 ---
+© 2 0 1 2  C O M S O L
+ 9 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R  
+3 Click the Range button.
+4 Go to the Range dialog box.
+5 In the Start edit field, type 0.
+6 In the Stop edit field, type 36000.
+7 In the Step edit field, type 600.
+8 Click the Replace button.
+9 In the Frequency-Transient settings window, locate the Study Settings section.
+10 In the Frequency edit field, type 500[Hz].
+11 In the Model Builder window, right-click Study 1 and choose Compute.
+R E S U L T S
+Temperature, 3D (ih)
+The revolution plot shows the temperature distribution after 36000 seconds; compare 
+with Figure 1.
+Create point data sets for plotting the temperature evolution in the copper cylinder and 
+in the cooling channel.
+Data Sets
+1 In the Model Builder window, expand the Results>Data Sets node.
+2 Right-click Data Sets and choose Cut Point 2D.
+3 In the Cut Point 2D settings window, locate the Point Data section.
+4 In the r edit field, type 0.
+5 In the z edit field, type 0.
+6 Right-click Results>Data Sets>Cut Point 2D 1 and choose Duplicate.
+7 In the Cut Point 2D settings window, locate the Point Data section.
+8 In the r edit field, type 0.05.
+1D Plot Group 2
+1 In the Model Builder window, right-click Results and choose 1D Plot Group.
+2 Right-click 1D Plot Group 2 and choose Point Graph.
+3 In the Point Graph settings window, locate the Data section.
+4 From the Data set list, choose Cut Point 2D 1.
+5 Right-click Results>1D Plot Group 2>Point Graph 1 and choose Duplicate.
+6 In the Point Graph settings window, locate the Data section.
+
+--- Page 10 ---
+10 |  I N D U C T I V E  H E A T I N G  O F  A  C O P P E R  C Y L I N D E R © 2 0 1 2  C O M S O L
+7 From the Data set list, choose Cut Point 2D 2.
+8 Click the Plot button.
+The plot shows the temperature evolution in the center of the copper cylinder and 
+in the cooling channel; compare with Figure 2.
+Finish the modeling session by saving a representative model thumbnail.
+Temperature, 3D (ih)
+From the File menu, choose Save Model Thumbnail.

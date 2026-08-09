@@ -1,0 +1,380 @@
+{
+  "case_id": "chip_cooling_001",
+  "source": {
+    "application_library_path": "Heat_Transfer_Module/Tutorials,_Forced_and_Natural_Convection/chip_cooling",
+    "pdf_document": "docs/heat_transfer/chip_cooling/models.heat.chip_cooling.pdf",
+    "reference": "COMSOL Application Library 6.3 — Heat Transfer Module: Electronic Chip Cooling"
+  },
+  "scene_tags": {
+    "physics_domain": "heat_transfer",
+    "sub_domain": "conjugate_heat_transfer",
+    "coupling": "nonisothermal_flow_radiation",
+    "geometry_type": "3D_heat_sink_with_channel",
+    "dimension": "3D",
+    "study_type": "stationary",
+    "application": "electronic_chip_cooling"
+  },
+
+  "expert_judgments": [
+    {
+      "factor": "physics_interface_selection_conjugate_ht",
+      "judgment": "电子芯片散热必须使用 Heat Transfer in Solids and Fluids（共轭传热接口），因为涉及固体导热（芯片+散热器）与流体对流（空气）的耦合传热",
+      "evidence_original": "模型分别建立了固体域（芯片+散热器）和流体域（空气通道），使用 Conjugate Heat Transfer 多物理场耦合 Laminar Flow 和 Heat Transfer in Solids and Fluids",
+      "evidence_inferred": "固体区域的热传导 + 流体区域的对流/传导必须用共轭传热接口，不能只用纯固体传热（heat transfer in solids）或纯流体传热",
+      "implication": "physics_interface: Heat Transfer in Solids and Fluids (ht) + Laminar Flow (spf)，必须开启 Conjugate Heat Transfer 多物理场耦合节点",
+      "confidence": "high",
+      "applicability_condition": "存在固体-流体界面且流体为冷却介质（空气/水/其他流体）的散热问题",
+      "not_applicable_when": [
+        "仅固体传热问题（自然冷却、无流体域）",
+        "流体温度变化对传热影响可忽略（等温流体近似）",
+        "辐射主导的传热问题（真空环境）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "仅固体传热（无流体域）", "suggestion": "使用 Heat Transfer in Solids，用 convective heat flux BC 近似对流冷却"},
+        {"scenario": "高速流动需考虑湍流", "suggestion": "使用 Turbulent Flow k-epsilon 或 k-omega 代替 Laminar Flow"},
+        {"scenario": "流体内有相变（沸腾/冷凝）", "suggestion": "使用 Nonisothermal Two-Phase Flow 接口"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "physics_interface_selection"
+    },
+    {
+      "factor": "heat_source_modeling_chip",
+      "judgment": "芯片发热应使用 Heat Rate 模式（而非 Heat Flux），将总功率 5W 均匀分配到芯片域体积内",
+      "evidence_original": "教程中设置在 Heat Source 节点下，选择 Heat rate 列表项，在 P0 字段输入参数 P0(=5W)，且芯片域使用命名为 'Chip' 的选择",
+      "evidence_inferred": "Heat rate 模式自动将总功率除以域体积得到体热源密度，更准确反映芯片整体发热。如果只知道热流密度（W/m^2）且发热面明确，才用 Heat Flux",
+      "implication": "boundary_type: Heat Source, mode=Heat rate, P0=5[W], selection=Chip domain",
+      "confidence": "high",
+      "applicability_condition": "已知芯片总热耗散功率（W），发热均匀分布于芯片体积",
+      "not_applicable_when": [
+        "仅知道表面热流密度（W/m^2）而不是总功率",
+        "芯片内发热分布不均匀（需定义空间分布函数）",
+        "发热集中在特定区域（如热点 local hotspot）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "已知表面热流密度", "suggestion": "使用 Boundary Heat Source 或 Heat Flux，指定 q0 (W/m^2)"},
+        {"scenario": "非均匀发热", "suggestion": "在 Heat Source 的 Q0 字段定义空间分布函数，如 Q0(x,y,z) = Q_max*exp(-(x^2+y^2)/r0^2)"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "domain_source_definition"
+    },
+    {
+      "factor": "convective_boundary_approximation",
+      "judgment": "当不显式建模流体域时，可用 Convective Heat Flux 边界条件近似空气冷却效果，但准确性依赖传热系数 h 的取值",
+      "evidence_original": "教程第一部分仅建模固体域，在散热器外边界设置 Convective Heat Flux：h=10 W/(m^2*K)（经验值），Text=Ambient temperature",
+      "evidence_inferred": "h=10 W/(m^2*K) 是自然对流的典型值，但对于复杂散热器几何（直翅片），该值过于粗略。教程后续证明：未显式建模流体域时，结果偏差明显",
+      "implication": "boundary_type: Heat Flux, mode=Convective Heat Flux, h=10[W/(m^2*K)], Text=293.15[K]，适用于初步/快速估算",
+      "confidence": "high",
+      "applicability_condition": "初步估算阶段，或已知准确 h 值的标准几何（如平板、管内充分发展流）",
+      "not_applicable_when": [
+        "h 值未知或难以估计的复杂几何",
+        "需要精确温度分布的设计验证阶段",
+        "几何中包含多回流区/分离流的复杂流道"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需要精确结果", "suggestion": "显式建模流体域（添加空气通道 + Laminar Flow 接口），使用共轭传热"},
+        {"scenario": "自然对流（无风扇）", "suggestion": "使用 External Natural Convection 子模式，需特征长度 Lwall 和倾斜角"},
+        {"scenario": "有已知关联式", "suggestion": "使用 Internal/External Forced Convection 子模式，让 COMSOL 根据关联式计算 h"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "boundary_condition_approximation"
+    },
+    {
+      "factor": "thermal_contact_resistance_thin_layer",
+      "judgment": "芯片与散热器间的热接触应使用 Thin Layer 或 Thermal Contact 边界条件，而非忽略接触热阻",
+      "evidence_original": "教程对比三种接触条件：(1)理想接触（无额外设置）；(2)50um 空气间隙（等效薄阻层，ds=50um，材料选 Air）；(3)导热脂间隙（材料选 Thermal grease）",
+      "evidence_inferred": "理想接触下芯片最高 85°C，50um 空气间隙升至 95°C（温差 10°C），因此接触热阻不可忽略。使用等效薄阻层 Thermal Contact 节点 (Equivalent thin resistive layer 模式) 建模",
+      "implication": "boundary_type: Thermal Contact, mode=Equivalent thin resistive layer, specify=Layer thermal conductivity and thickness, ds=50[um], material=Air/Thermal grease",
+      "confidence": "high",
+      "applicability_condition": "两个固体域间存在非理想热接触（有间隙/涂层/界面材料）",
+      "not_applicable_when": [
+        "两个固体直接 bonded（如焊接/共晶键合，接触热阻可忽略）",
+        "间隙厚度远小于网格尺寸且可视为理想接触",
+        "热接触面不是关键路径（整体热阻由其他环节主导）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "已知接触热阻值 R_th", "suggestion": "使用 Thermal Contact 的 Equivalent thin resistive layer 模式，直接指定热阻 R_th (m^2*K/W)"},
+        {"scenario": "实际间隙材料未知", "suggestion": "使用 Cooper-Mikic-Yovanovich 关联式（Thermal Contact 内置），基于接触压力、表面粗糙度、微硬度计算热阻"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_interface"
+    },
+    {
+      "factor": "inlet_boundary_fully_developed_flow",
+      "judgment": "管道入口应使用 Fully Developed Flow 入口边界条件（指定平均速度 Uav），入口段可缩短计算域",
+      "evidence_original": "教程中 Inlet 边界选择 Fully developed flow 模式，Uav=U0(=1.5 m/s)。出口使用 Outlet 边界，法向应力等于出口压力",
+      "evidence_inferred": "Fully developed flow 入口假设入口处已经是充分发展速度分布（抛物线），避免入口段长度的显式建模。对于长直通道/L/D >> 1，此假设合理",
+      "implication": "boundary_type: Inlet, mode=Fully developed flow, Uav=1.5[m/s]；Outlet: 默认设置（压力出口，p=0）",
+      "confidence": "high",
+      "applicability_condition": "矩形/圆形截面直管入口，流动方向与管道轴线一致，入口段长度远小于通道总长",
+      "not_applicable_when": [
+        "入口几何复杂（突缩/突扩/弯头后直接入口）",
+        "入口速度分布已知但非充分发展（需用户指定 u0/v0/w0 分布）",
+        "需要精确计算入口段效应（L/D < 10 的短通道）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "入口速度分布已知", "suggestion": "使用 Velocity 入口边界（而非 Fully developed flow），直接在 u0/v0/w0 输入"},
+        {"scenario": "入口有泵/风扇", "suggestion": "使用 Mass Flow 入口边界（已知质量流量 mfr）或 Pressure 入口（已知入口压力）"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "boundary_condition_inlet"
+    },
+    {
+      "factor": "inflow_outflow_ht_coupling",
+      "judgment": "共轭传热中，流体入口需设置 Inflow 边界（指定流入温度），出口设 Outflow 边界",
+      "evidence_original": "教程在 Heat Transfer in Solids and Fluids 接口中：Inflow 1 设在入口边界，Tustr=Ambient temperature；Outflow 1 设在出口边界",
+      "evidence_inferred": "Inflow 边界指定流体流入时的温度（此处取环境温度 293.15K），Outflow 允许热量随流体流出（对流主导），两者配合确保能量守恒",
+      "implication": "boundary_type: Inflow（ht 接口）, Tustr=Ambient temperature；Outflow（ht 接口）, 默认设置",
+      "confidence": "high",
+      "applicability_condition": "共轭传热中流体入口/出口的温度边界条件设置",
+      "not_applicable_when": [
+        "入口温度已知且恒定（直接指定 T0）",
+        "无流体域（纯固体传热）",
+        "入口温度与初始条件相同（可省略 Inflow 设置）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "入口温度精确已知", "suggestion": "在 Inflow 边界直接指定 Temperature 值，而非引用 Ambient temperature"},
+        {"scenario": "入口温度随时间变化", "suggestion": "使用瞬态研究 + 在 Inflow 的 Tustr 定义时间函数 T(t)"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "boundary_condition_flow"
+    },
+    {
+      "factor": "surface_to_surface_radiation_assessment",
+      "judgment": "当表面发射率接近 1 时（如黑漆处理表面），必须包含表面辐射传热，忽略辐射会导致温升偏高 10°C 以上",
+      "evidence_original": "教程对比无辐射（散热器表面抛光金属，epsilon~0）与有辐射（黑漆表面，epsilon=0.85~0.9），有辐射时芯片最高温度从~85°C 降至~75°C",
+      "evidence_inferred": "表面发射率的取值对结果影响显著：抛光金属表面 epsilon≈0.05-0.1（可忽略辐射），阳极氧化/黑漆处理表面 epsilon≈0.8-0.95（必须考虑）。判断依据：表面处理工艺",
+      "implication": "如果表面发射率 epsilon > 0.5，需添加 Surface-to-Surface Radiation 接口，设置 Diffuse Surface 边界条件并指定 epsilon_rad",
+      "confidence": "high",
+      "applicability_condition": "表面发射率 > 0.3 且温度与环境有显著温差（∆T > 30K）",
+      "not_applicable_when": [
+        "抛光金属表面（epsilon < 0.1，如抛光铝、银、金）",
+        "真空环境（无对流，辐射主导需精确建模）",
+        "温差极小（∆T < 10K，辐射通量远小于对流/传导）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "不确定表面发射率", "suggestion": "先不做辐射分析（保守估计温升），或在参数化扫描中包含 epsilon 为变量"},
+        {"scenario": "仅部分表面需考虑辐射", "suggestion": "仅在辐射表面设置 Diffuse Surface 边界条件，其余设为表面发射率极低的 Diffuse Surface 或移除"},
+        {"scenario": "参与性介质（烟尘/水蒸气）", "suggestion": "需使用 Participating Media Radiation 接口，而非 Surface-to-Surface Radiation"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "physics_interface_selection"
+    },
+    {
+      "factor": "mesh_coarse_for_exploration",
+      "judgment": "初步探索阶段可使用 Extremely Coarse 网格加快计算速度，但最终设计验证必须加密网格",
+      "evidence_original": "教程明确说明使用 Extremely coarse 网格以加速计算，但提示 'for accurate results, a finer mesh is needed'",
+      "evidence_inferred": "共轭传热涉及流体边界层，需要边界层网格（至少 3-5 层 prism layer）才能准确捕捉壁面温度和热通量。粗网格下的温度场偏差可达 5-10°C",
+      "implication": "mesh: Physics-controlled mesh, Element size=Extremely coarse（探索阶段）；最终计算建议使用 Fine 或 Finer，并开启边界层网格",
+      "confidence": "medium",
+      "applicability_condition": "初步参数探索或概念验证阶段",
+      "not_applicable_when": [
+        "设计验证或最终报告",
+        "需要精确热阻/热点温度值",
+        "流固耦合有大温度梯度区域"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需要精确结果", "suggestion": "使用 Fine 或 Finer 网格，并添加边界层网格（boundary layer mesh），至少 5 层"},
+        {"scenario": "网格量太大", "suggestion": "使用自适应网格细化（Adaptive Mesh Refinement），先粗算后局部加密"}
+      ],
+      "criticality": "low",
+      "methodology_tag": "mesh_and_solver"
+    },
+    {
+      "factor": "radiation_opacity_settings",
+      "judgment": "Surface-to-Surface Radiation 接口中需正确设置域不透明度（Opacity），固体域为不透明（opaque），流体域为透明（transparent），外部默认透明应改为不透明以确保辐射方向正确",
+      "evidence_original": "教程添加 Opacity 1 节点，设 All voids（外部）为 opaque，使辐射方向正确定义在通道壁面和散热器表面",
+      "evidence_inferred": "辐射方向由不透明/透明交界面决定：热辐射仅在 opaque 表面发射和被吸收。若外部设为 transparent，通道壁的辐射会'泄漏'到外部不正确",
+      "implication": "在 Surface-to-Surface Radiation 接口中添加 Opacity 节点，将 All voids（外部域）设为 opaque",
+      "confidence": "high",
+      "applicability_condition": "使用 Surface-to-Surface Radiation 且计算域包含透明流体（如空气）",
+      "not_applicable_when": [
+        "无外部边界（封闭腔体辐射）",
+        "使用 Participating Media Radiation（参与性介质辐射）"
+      ],
+      "alternative_suggestions": [],
+      "criticality": "medium",
+      "methodology_tag": "physics_setup_trick"
+    }
+  ],
+
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransfer",
+        "domain": "heat_transfer",
+        "sub_domain": "conjugate_heat_transfer",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "HeatSource",
+            "type": "domain",
+            "label_cn": "域热源",
+            "parameters": {
+              "source_mode": "heat_rate",
+              "P0": {"expression": "5[W]", "source": "user_specified", "evidence": "芯片规格 5W", "confidence": "high"}
+            },
+            "rationale": "芯片总功耗 5W，均匀分布于芯片体积"
+          },
+          {
+            "feature_name": "ConvectiveHeatFlux",
+            "type": "boundary",
+            "label_cn": "对流热通量",
+            "parameters": {
+              "h": {"expression": "10[W/(m^2*K)]", "source": "agent_inferred", "evidence": "自然对流经验值 h=10 W/(m^2*K)", "confidence": "medium"},
+              "Text": {"expression": "293.15[K]", "source": "default", "evidence": "环境温度 Ambient Properties", "confidence": "high"}
+            },
+            "rationale": "散热器外边界对流冷却（第一部分，无显式流体域时）"
+          },
+          {
+            "feature_name": "ThermalContact",
+            "type": "boundary",
+            "label_cn": "热接触",
+            "parameters": {
+              "contact_model": "equivalent_thin_resistive_layer",
+              "ds": {"expression": "50[um]", "source": "user_specified", "evidence": "假设间隙厚度 50um", "confidence": "high"},
+              "layer_material": {"expression": "Air", "source": "user_specified", "evidence": "空气间隙或导热脂", "confidence": "high"}
+            },
+            "rationale": "芯片-散热器界面的接触热阻建模"
+          },
+          {
+            "feature_name": "Inflow",
+            "type": "boundary",
+            "label_cn": "流入",
+            "parameters": {
+              "Tustr": {"expression": "293.15[K]", "source": "default", "evidence": "环境温度 Ambient Properties", "confidence": "high"}
+            },
+            "rationale": "流体入口温度设定"
+          },
+          {
+            "feature_name": "Outflow",
+            "type": "boundary",
+            "label_cn": "流出",
+            "parameters": {},
+            "rationale": "允许热量对流流出出口"
+          }
+        ]
+      },
+      {
+        "tag": "spf",
+        "comsol_interface": "LaminarFlow",
+        "domain": "fluid_dynamics",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Inlet",
+            "type": "boundary",
+            "label_cn": "入口",
+            "mode": {"type": "LaminarInflow", "BoundaryCondition": "LaminarInflow", "source": {"source": "user_specified"}},
+            "parameters": {
+              "LaminarInflowOption": {"expression": "Uav", "source": "default", "evidence": "以平均速度 Uav 指定充分发展流", "confidence": "high"},
+              "Uav": {"expression": "1.5[m/s]", "source": "user_specified", "evidence": "指定平均流速", "confidence": "high"}
+            },
+            "rationale": "通道入口充分发展层流（COMSOL 6.3 Laminar Inflow 边界，LaminarInflowOption=Uav）"
+          },
+          {
+            "feature_name": "Outlet",
+            "type": "boundary",
+            "label_cn": "出口",
+            "parameters": {},
+            "rationale": "压力出口"
+          },
+          {
+            "feature_name": "Wall",
+            "type": "boundary",
+            "label_cn": "壁",
+            "mode": {"type": "NoSlip", "source": {"source": "default", "confidence": "high"}},
+            "parameters": {},
+            "rationale": "固壁无滑移条件"
+          }
+        ]
+      },
+      {
+        "tag": "rad",
+        "comsol_interface": "SurfaceToSurfaceRadiation",
+        "domain": "heat_transfer",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "DiffuseSurface",
+            "type": "boundary",
+            "label_cn": "漫射表面",
+            "parameters": {
+              "epsilon_rad": {"expression": "0.9", "source": "user_specified", "evidence": "散热器表面黑漆处理", "confidence": "high"}
+            },
+            "rationale": "散热器表面辐射"
+          },
+          {
+            "feature_name": "DiffuseSurface",
+            "type": "boundary",
+            "label_cn": "漫射表面（通道壁）",
+            "parameters": {
+              "epsilon_rad": {"expression": "0.85", "source": "user_specified", "evidence": "通道壁面黑漆处理", "confidence": "high"}
+            },
+            "rationale": "通道壁面辐射"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "from_tag": "spf",
+        "to_tag": "ht",
+        "coupling_type": "conjugate_heat_transfer",
+        "direction": "two_way",
+        "rationale": "流体速度场影响传热，温度影响流体物性（密度、黏度、导热系数），双向耦合"
+      },
+      {
+        "from_tag": "rad",
+        "to_tag": "ht",
+        "coupling_type": "surface_to_surface_radiation_ht",
+        "direction": "two_way",
+        "rationale": "辐射热通量作为传热边界条件，温度场影响辐射功率"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver_sequence_hints": [
+        {
+          "step_type": "stationary",
+          "physics_tags": ["ht", "spf"],
+          "description": "不含辐射的共轭传热求解"
+        },
+        {
+          "step_type": "stationary",
+          "physics_tags": ["ht", "spf", "rad"],
+          "description": "含辐射的共轭传热求解"
+        }
+      ]
+    }
+  },
+
+  "key_parameters": {
+    "P0": {"description": "芯片发热功率", "value": "5[W]", "unit": "W"},
+    "h0": {"description": "对流换热系数", "value": "10[W/(m^2*K)]", "unit": "W/(m^2*K)"},
+    "U0": {"description": "入口平均流速", "value": "1.5[m/s]", "unit": "m/s"},
+    "ds": {"description": "接触间隙厚度", "value": "50[um]", "unit": "um"},
+    "epsilon_rad_hs": {"description": "散热器表面发射率", "value": "0.9", "unit": "1"},
+    "epsilon_rad_ch": {"description": "通道壁表面发射率", "value": "0.85", "unit": "1"}
+  },
+
+  "results_summary": {
+    "ideal_contact_max_temp": "~85°C",
+    "air_gap_50um_max_temp": "~95°C",
+    "thermal_grease_max_temp": "~86°C",
+    "with_radiation_max_temp": "~75°C",
+    "key_finding": "辐射传热可使芯片最高温度降低约 10°C，接触热阻使温度升高 10°C"
+  },
+
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "芯片散热器设计与优化",
+      "PCB 板级热分析",
+      "强制对流冷却系统设计",
+      "热接触材料选择评估",
+      "辐射辅助散热评估"
+    ],
+    "similar_cases": ["circuit_board_forced_3d", "heat_sink_conjugate_ht"],
+    "requires_cases": []
+  }
+}

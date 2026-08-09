@@ -1,0 +1,59 @@
+{
+  "HeatTransfer": {
+    "ok": [
+      "HeatSource",
+      "HeatFluxBoundary",
+      "TemperatureBoundary",
+      "ThermalContact",
+      "Inflow",
+      "ConvectiveOutflow",
+      "OpenBoundary",
+      "ThinLayer",
+      "SurfaceToAmbientRadiation",
+      "ThermalInsulation",
+      "Symmetry"
+    ],
+    "bad": [
+      "ConvectiveHeatFlux"
+    ]
+  },
+  "LaminarFlow": {
+    "ok": [
+      "Inlet",
+      "Outlet",
+      "Wall",
+      "Symmetry",
+      "OpenBoundary",
+      "VolumeForce"
+    ],
+    "bad": []
+  },
+  "SolidMechanics": {
+    "ok": [
+      "Fixed",
+      "Free",
+      "BoundaryLoad",
+      "Roller",
+      "RigidConnector",
+      "Contact",
+      "ThinElasticLayer"
+    ],
+    "bad": []
+  },
+  "Electrostatics": {
+    "ok": [
+      "ElectricPotential",
+      "Ground",
+      "SurfaceChargeDensity",
+      "PeriodicCondition"
+    ],
+    "bad": []
+  },
+  "SurfaceToSurfaceRadiation": {
+    "ok": [
+      "DiffuseSurface",
+      "Opacity"
+    ],
+    "bad": []
+  }
+}

@@ -1,0 +1,329 @@
+{
+  "case_id": "heat_sink_conjugate_001",
+  "source": {
+    "application_library_path": "Heat_Transfer_Module/Tutorials,_Forced_and_Natural_Convection/heat_sink",
+    "pdf_document": "docs/heat_transfer/heat_sink/models.heat.heat_sink.pdf",
+    "reference": "COMSOL Application Library 5.3 — Heat Transfer Module: Heat Sink (Conjugate Heat Transfer). Also accessible via CFD_Module/Nonisothermal_Flow/heat_sink. PDF: https://doc.comsol.com/5.3/doc/com.comsol.help.models.heat.heat_sink/models.heat.heat_sink.pdf — https://cds.comsol.com/model/download/227311/models.heat.heat_sink.pdf"
+  },
+  "scene_tags": {
+    "physics_domain": "fluid_dynamics",
+    "sub_domain": "conjugate_heat_transfer",
+    "coupling": "fluid_thermal_full_coupling",
+    "geometry_type": "3D_heat_sink_with_fins",
+    "dimension": "3D",
+    "study_type": "stationary",
+    "application": "heat_sink_air_cooling"
+  },
+
+  "expert_judgments": [
+    {
+      "factor": "physics_interface_conjugate_vs_separate",
+      "judgment": "散热器共轭传热建模推荐使用预定义 Conjugate Heat Transfer (cht) 多物理场接口，而非分别添加 Laminar Flow (spf) 和 Heat Transfer in Solids and Fluids (ht) 再手动耦合。cht 接口自动创建 spf + ht 子接口及 ConjugateHeatTransfer 耦合节点，自动处理固体-流体界面温度连续和热通量连续条件。手动方式虽灵活但易遗漏耦合设置。对于入口速度仅 5 cm/s 的空气散热器（Re ~ 30-100 基于翅片间距），层流假设成立，无需湍流模型",
+      "evidence_original": "案例描述明确使用 Laminar Flow + Heat Transfer in Solids and Fluids；COMSOL Application Library 教程通常通过 'Add Physics' 分别选择 spf 和 ht 并手动添加 ConjugateHeatTransfer 多物理场节点，或直接选择预定义 'Conjugate Heat Transfer' 接口",
+      "evidence_inferred": "预定义 cht 接口内部等效于 spf+ht+ConjugateHeatTransfer，但提供一键式设置和默认求解器配置，减少遗漏。对于训练 BC Agent，两种方式都需理解，但 cht 接口作为推荐入口更简洁。5 cm/s 对应通道内 Re 极低，层流模型完全适用",
+      "implication": "physics_interface: Conjugate Heat Transfer (cht) 预定义接口，或单独添加 Laminar Flow (spf) + Heat Transfer in Solids and Fluids (ht) + ConjugateHeatTransfer 多物理场耦合节点。spf 仅选流体域，ht 选全部域（固体+流体）",
+      "confidence": "high",
+      "applicability_condition": "散热器自然/强制对流冷却，Re < 2300（层流），无湍流或非等温流动特定需求",
+      "not_applicable_when": [
+        "Re > 2300 需使用湍流模型（应使用 Turbulent Flow 或 Nonisothermal Turbulent Flow 接口）",
+        "流体域存在强可压缩效应（Ma > 0.3，需 High Mach Number Flow）",
+        "需分别控制固体和流体的传热方程（如固体使用 Bioheat Transfer 等特殊传热接口）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "高流速强制对流（Re > 2300）", "suggestion": "使用 Nonisothermal Turbulent Flow (nitf) 接口，选择 k-epsilon 或 k-omega 湍流模型"},
+        {"scenario": "流体物性随温度剧烈变化", "suggestion": "使用 Nonisothermal Flow (nitf) 预定义接口，内置弱可压缩流假设和温度依赖物性耦合"},
+        {"scenario": "固体域需独立传热方程（如辐射参与介质）", "suggestion": "分别添加 spf + ht_solid + ht_fluid，并在固体-流体界面手动施加 Temperature 连续性条件"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "physics_interface_selection"
+    },
+    {
+      "factor": "heat_source_mode_total_power_p0",
+      "judgment": "芯片总功率已知为 1W 时，应使用 Heat Source 节点的 Heat Rate（P0）模式，直接输入 P0 = 1[W]，而非计算体热源密度 Q0。Heat Rate 模式下 COMSOL 自动将总功率按域体积均匀分布为体热源（Q = P0 / V_domain）。使用 Q0 模式需要手动计算芯片体积并做除法（Q0 = 1W / V_chip），增加中间环节和出错可能",
+      "evidence_original": "案例描述给出芯片总功率 1W（而非功率密度如 W/cm^3），典型 COMSOL 散热器案例中若已知总功率直接使用 P0 模式",
+      "evidence_inferred": "Heat Rate 模式直接对应问题输入参数（总功率 1W），建模更直观。Q0 模式适用于已知功率密度（如 5 W/cm^3）的场景。若芯片尺寸变化（参数化扫描），P0 模式自动适应域体积变化，Q0 模式需手动重新计算。对于 BC Agent，识别输入类型（总功率 vs 功率密度）并切换到对应模式是关键推理能力",
+      "implication": "boundary_type: Heat Source (domain), mode=Heat Rate, P0=1[W], selection=chip domain(s)。芯片域选择需精确对应封装体几何",
+      "confidence": "high",
+      "applicability_condition": "已知芯片/发热元件的总功率（W），而非体热源密度（W/m^3）或面热流密度（W/m^2）",
+      "not_applicable_when": [
+        "已知功率密度（W/m^3 或 W/cm^3），应使用 General Source (Q0) 模式",
+        "已知面热流密度（W/m^2），应使用 Boundary Heat Source 或 Heat Flux",
+        "发热在空间上不均匀（需定义 Q0(x,y,z) 表达式，此时同样使用 General Source 模式）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "已知功率密度 Q0（W/m^3）", "suggestion": "使用 Heat Source → General Source (Q0) 模式，直接输入 Q0 值"},
+        {"scenario": "已知芯片结-壳热阻 Rth_jc 和壳温 Tc", "suggestion": "使用 Heat Flux 边界定义芯片表面热通量，或使用等效热阻网络建模"},
+        {"scenario": "参数化扫描芯片尺寸", "suggestion": "使用 Heat Rate (P0) 模式更优：P0 固定为 1W，COMSOL 自动适应域体积变化；Q0 需手动维护 P0/V_domain 表达式"},
+        {"scenario": "芯片功耗随时间变化", "suggestion": "P0 定义为时间函数 P0(t)，搭配 Time Dependent 研究"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "domain_source_definition"
+    },
+    {
+      "factor": "inlet_velocity_mixed_convection_regime",
+      "judgment": "入口速度 5 cm/s 极低，Gr/Re^2 > 1（估算 Gr ~ 1.2e4, Re^2 ~ 1e3, Gr/Re^2 ~ 12），属于自然对流主导的混合对流区域。入口应使用 Velocity 模式设定均匀入流速度 u0 = 0.05[m/s]，不可使用 Fully Developed Flow（充分发展流），因为入口段为外部大空间或扩展通道而非长直管道。同时应将入口边界放置在距离散热器上游足够远处（至少 1-2 倍散热器长度），以允许自然对流效应充分发展入口流动结构",
+      "evidence_original": "案例描述：入口速度 5 cm/s = 0.05 m/s，自然对流主导；基于 Gr = g*beta*ΔT*L^3/nu^2 ≈ 9.81*(1/300)*80*(0.01)^3/(1.5e-5)^2 ≈ 1.2e4, Re = u*L/nu ≈ 0.05*0.01/1.5e-5 ≈ 33, Gr/Re^2 ≈ 11",
+      "evidence_inferred": "Gr/Re^2 > 1 标志着浮力效应显著，入口流动会受到散热器加热产生的上升气流影响，形成复杂三维流动结构。均匀速度入口简化了上游条件，但下游流场会自行发展出自然对流的非均匀特征。入口边界若太近会人为约束流动，导致温度场失真",
+      "implication": "boundary_type: Inlet (spf), mode=Velocity, u0 = 0.05[m/s]（流动方向分量）, 其他分量为 0。入口边界需位于散热器上游延伸区域。建议上游延伸距离 ≥ 2× 散热器长度",
+      "confidence": "high",
+      "applicability_condition": "入口流速极低（< 0.1 m/s）的空气散热器，Gr/Re^2 > 0.1，自然对流效应不可忽略",
+      "not_applicable_when": [
+        "入口流速高（> 1 m/s），Gr/Re^2 < 0.1，强制对流主导，入口距离要求可缩短",
+        "入口为风道/管道连接，可直接在管道截面施加 Fully Developed Flow",
+        "对称几何可截取一半，对称面使用 Symmetry 边界条件",
+        "入口流速为 0 的纯自然对流（无入口边界，使用 Open Boundary 或 Pressure 边界）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "入口流速高且管道长", "suggestion": "使用 Fully Developed Flow (spf) 入口，指定 Uav=U_in，入口段长度可减少"},
+        {"scenario": "需评估自然对流 vs 强制对流的主导性", "suggestion": "计算 Gr/Re^2 判据：<0.1 强制对流主导，0.1-10 混合对流，>10 自然对流主导。根据结果决定是否保留入口边界或改用纯自然对流设置"},
+        {"scenario": "入口有过滤网/格栅", "suggestion": "使用多孔介质边界条件模拟格栅压降，或使用 Porous Medium 域条件"},
+        {"scenario": "仿真关注纯自然对流场景（无风扇）", "suggestion": "移除 Inlet/Outlet，使用 Open Boundary (spf+ht) 或 Pressure 边界配合浮力驱动流动"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_inlet"
+    },
+    {
+      "factor": "inflow_outflow_ht_boundary",
+      "judgment": "共轭传热中 ht 接口必须在入口边界设置 Inflow 节点（指定流入温度 Tustr = T_in = 293.15 K），在出口边界设置 Outflow 节点（允许热通量对流流出）。这两个边界条件独立于 spf 的 Inlet/Outlet，不可省略或合并。对于自然对流主导的低速流动，需特别警惕 Outflow 边界上的回流（backflow）导致非物理温度求解——回流会使未经加热的下游冷空气从出口进入计算域",
+      "evidence_original": "标准共轭传热建模规范：ht 接口需 Inflow（温度 Dirichlet 条件）+ Outflow（对流主导热通量 n·(k∇T)=0）。案例中入口速度低（5 cm/s），浮力驱动可能产生回流",
+      "evidence_inferred": "Inflow 边界是温度的第一类边界条件（指定流入温度），Outflow 边界默认施加对流通量条件（n·(k∇T)=0）。在低速自然对流主导时，出口截面可能出现局部回流——即部分区域流体从出口流入计算域。此时 Outflow 条件不再物理合理（回流区域应指定温度），应改用 Open Boundary (ht) 并设置回流温度 Tustr",
+      "implication": "boundary_type: Inflow (ht), Tustr = 293.15[K]（或 T_in 参数）; Outflow (ht), 默认设置。若出现回流收敛问题，需切换为 Open Boundary (ht) 并指定 Tustr = T_in",
+      "confidence": "high",
+      "applicability_condition": "所有共轭传热问题中涉及流体入口/出口的热边界条件设置",
+      "not_applicable_when": [
+        "纯固体传热（无流体域）",
+        "入口为周期性边界（使用 Periodic Condition）",
+        "出口无回流风险（高速强制对流，流动方向单一且速度 > 1 m/s）",
+        "模型为对称截取，出口为 Symmetry 边界"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "出口存在回流（低速/自然对流）", "suggestion": "使用 Open Boundary (ht) 替代 Outflow，设置 Tustr = T_in，允许双向流动并为回流流体指定温度"},
+        {"scenario": "入口温度非均匀（热入口）", "suggestion": "在 Inflow 的 Tustr 输入空间分布函数，如 Tustr = T0 + dT*(x/L)"},
+        {"scenario": "瞬态研究入口温度变化", "suggestion": "在 Inflow 的 Tustr 定义时间函数 T_in(t)"},
+        {"scenario": "入口与出口为同一物理边界（开式机箱）", "suggestion": "使用 Open Boundary (ht) 处理所有开放边界，不区分 Inflow/Outflow"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_coupling_setup"
+    },
+    {
+      "factor": "solid_fluid_interface_conjugate_coupling_auto",
+      "judgment": "共轭传热中所有固体-流体界面的热边界条件由 ConjugateHeatTransfer 多物理场节点自动处理，无需手动设置任何边界条件。该耦合节点在固-流界面自动施加温度连续（T_solid = T_fluid）和热通量连续（n·(k_s∇T_s - k_f∇T_f) = 0）。建模的关键要求是：ht 接口必须同时选中固体域（散热器铝 + 芯片）和流体域（空气通道），不可遗漏固体域分配",
+      "evidence_original": "ConjugateHeatTransfer 多物理场耦合节点定义，ht 接口域选择应包括全部固体和流体域，spf 接口仅选流体域，所有固体-流体边界自动成为耦合界面",
+      "evidence_inferred": "新手常见错误：① ht 接口未选择固体域（仅默认选择流体域），导致固体域无传热方程求解；② 在固-流界面手动添加 Heat Flux（试图模拟对流换热系数），造成重复边界条件导致求解冲突。ConjugateHeatTransfer 的核心优势就是消除界面手动设置的必要",
+      "implication": "domain_selection: ht 接口域选择 = 全部域（散热器铝域 + 芯片硅域 + 空气域）。spf 接口域选择 = 仅空气域（流体域）。无需在固-流界面添加任何额外边界条件。检查方法：在 'Multiphysics' 节点下确认 ConjugateHeatTransfer 子节点存在且激活",
+      "confidence": "high",
+      "applicability_condition": "使用 Conjugate Heat Transfer 接口或 ConjugateHeatTransfer 多物理场耦合节点时",
+      "not_applicable_when": [
+        "固体域使用独立的 Heat Transfer in Solids 接口（与流体的 ht 分开），需手动在界面设置 Temperature 连续性",
+        "界面存在额外物理效应（热接触电阻、薄膜涂层、辐射），需显式添加 Thermal Contact、Thin Layer 或 Surface-to-Surface Radiation 等边界条件",
+        "固体使用特殊传热接口（如 Bioheat Transfer、Laser Heating）而非标准 Heat Transfer in Solids"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需手动控制固体-流体界面耦合", "suggestion": "分别添加 ht_solid（仅固体域）和 ht_fluid（仅流体域），在界面上使用 Temperature 或 Heat Flux 节点手动耦合温度/热通量"},
+        {"scenario": "界面存在接触热阻（导热脂/热垫）", "suggestion": "在固体-流体界面上额外添加 Thermal Contact 节点，设置等效薄阻层或 CMY 关联式"},
+        {"scenario": "界面存在辐射换热", "suggestion": "添加 Surface-to-Surface Radiation (rad) 接口并在界面设置辐射属性（发射率）"},
+        {"scenario": "界面传热需由实验关联式决定（如沸腾换热）", "suggestion": "在界面上使用 Heat Flux 节点，h = f(ΔT) 根据实验关联式定义传热系数"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "physics_setup_automatic"
+    },
+    {
+      "factor": "outlet_backflow_and_open_boundary",
+      "judgment": "对于 5 cm/s 入口速度且自然对流主导的散热器，出口边界应首选 Outlet (spf) 压力出口 p0 = 0[Pa]，但必须启用 'Suppress backflow'（抑制回流）选项以改善收敛。若回流严重导致收敛困难，应改用 Open Boundary (spf) 开放边界条件，允许流体双向进出，并搭配 Open Boundary (ht) 指定回流温度 Tustr = T_in。注意：Outlet 的 suppress backflow 选项添加了数值抑制项，可能略微改变物理结果，应优先尝试延长下游计算域",
+      "evidence_original": "案例描述中入口速度极低（5 cm/s）且自然对流主导，出口截面可能出现局部回流。COMSOL Outlet 边界默认允许回流但可能导致收敛不稳定",
+      "evidence_inferred": "自然对流主导时，散热器上部热空气上升会在出口上部产生出流、下部产生入流的回流模式。若出口边界离散热器太近，回流影响更显著。出口选择策略：① 优先延长下游区域（至少 2-3 倍散热器高度）使流动充分发展后自然出口；② 若无法延长时间用 Open Boundary；③ 最后选择 Outlet + suppress backflow",
+      "implication": "boundary_type (首选): Outlet (spf), p0=0[Pa], 启用 'Suppress backflow'。ht 接口相应使用 Outflow。下游域延伸 ≥ 2× 散热器高度。(次选): Open Boundary (spf), p0=0[Pa]; Open Boundary (ht), Tustr = T_in",
+      "confidence": "high",
+      "applicability_condition": "低速混合/自然对流散热器，出口存在回流风险，或无法确定出口流动方向",
+      "not_applicable_when": [
+        "强制对流高速（> 1 m/s），流动方向单一确定，标准 Outlet + Outflow 即可",
+        "出口连接下游风道/管道（已知出口静压），应使用 Outlet p0 = 出口静压",
+        "对称截取几何，出口为 Symmetry 边界条件",
+        "周期性边界条件（如周期性散热器阵列）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "计算域小、出口离散热器近", "suggestion": "延长下游计算域（至少 2-3 倍散热器高度）作为首选方案，减少出口边界对散热器附近流动的影响"},
+        {"scenario": "出口回流导致求解发散", "suggestion": "① 启用 Outlet suppress backflow; ② 使用 Open Boundary (spf+ht); ③ 逐步增加入口速度从零开始做延续求解"},
+        {"scenario": "出口为开放大气环境", "suggestion": "使用 Open Boundary (spf+ht) 模拟无限大环境，压力 p0=0，回流温度 Tustr = T_ambient"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "boundary_condition_outlet"
+    },
+    {
+      "factor": "external_wall_boundary_heat_loss",
+      "judgment": "散热器外部表面（不与芯片接触的基座底面、翅片顶面、外侧壁面）的热边界条件需要谨慎选择：① 若壳体/封装有隔热外壳，外部墙应设为热绝缘（Thermal Insulation，即默认 adiabatic）；② 若散热器暴露于环境空气中，应添加 Heat Flux 边界施加自然对流冷却（h ~ 5-15 W/(m^2·K) for air natural convection）；③ 若考虑辐射散热，需添加 Surface-to-Ambient Radiation 边界（表面发射率 ε ~ 0.8-0.95 对阳极氧化铝）。该案例由于入口速度仅 5 cm/s（接近自然对流），散热器与外部环境的自然对流热交换可能与入口强制对流相当，忽略外部热损失可能导致显著高估芯片温度",
+      "evidence_original": "案例描述未明确说明外部壁面条件，但从'自然对流主导'推断外部环境换热不可忽略。标准散热器建模实践中，外部自然对流和辐射通常需要考虑",
+      "evidence_inferred": "5 cm/s 入口空气在散热器内部通道流速也低（翅片间 ~0.05-0.1 m/s），内部对流通量与外部自然对流 + 辐射处于相近量级。若外部壁面设为绝热（默认），热量只能通过入口空气带走，会人为提高温升。更合理的做法：外部壁面施加综合 Heat Flux = h_eff*(T - T_amb)，其中 h_eff = h_natural_convection + h_radiation_equivalent",
+      "implication": "boundary_type: Heat Flux (ht), selection = 散热器暴露外表面（非入口/出口面，非芯片接触面）, mode = Heat Transfer Coefficient, h = h_ext (典型值 10[W/(m^2*K)]), T_ext = T_amb = 293.15[K]。辐射可附加 Surface-to-Ambient Radiation, ε=0.85, T_amb=293.15[K]",
+      "confidence": "medium",
+      "applicability_condition": "散热器外部表面暴露于环境中，且入口速度低（< 0.5 m/s）使外部自然对流不可忽略",
+      "not_applicable_when": [
+        "散热器位于密闭壳体/隔热封装内，外部壁面可视为绝热",
+        "高速强制对流（> 5 m/s）时内部对流量远大于外部自然对流，外部损失可忽略",
+        "仅需要保守简化设计（忽略外部散热给出更高温升估计）",
+        "散热器外部有附加的液冷管路或热交换装置"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "保守设计（忽略外部散热）", "suggestion": "所有外部壁面保持默认 Thermal Insulation（绝热），结果给出最高温升估计"},
+        {"scenario": "外部有风扇直吹散热器外表面", "suggestion": "根据风扇风速计算强制对流换热系数 h_forced，使用 Heat Flux 施加"},
+        {"scenario": "辐射贡献显著（高温差> 50 K）", "suggestion": "添加 Surface-to-Ambient Radiation 边界，发射率 ε 根据表面处理确定（抛光铝 0.05、阳极氧化铝 0.8、黑漆 0.95）"},
+        {"scenario": "外表面有导热垫/绝缘层", "suggestion": "使用 Thin Layer 边界条件模拟导热垫的额外热阻"},
+        {"scenario": "需要准确区分自然对流和辐射", "suggestion": "分别添加：① Heat Flux 节点设置自然对流 h_corr(ΔT) 相关式（如 Churchill-Chu 关联式）；② Surface-to-Ambient Radiation 节点设置辐射发射率 ε"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "boundary_condition_thermal_boundary"
+    }
+  ],
+
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransfer",
+        "domain": "fluid_dynamics",
+        "sub_domain": "conjugate_heat_transfer",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "HeatSource",
+            "type": "domain",
+            "label_cn": "芯片体热源（总功率模式）",
+            "parameters": {
+              "source_mode": "heat_rate",
+              "P0": {"expression": "1[W]", "source": "user_specified", "evidence": "芯片总功率 1W，案例描述直接给出", "confidence": "high"}
+            },
+            "rationale": "已知总功率 P0=1W，使用 Heat Rate 模式，COMSOL 自动按芯片域体积分配体热源密度"
+          },
+          {
+            "feature_name": "Inflow",
+            "type": "boundary",
+            "label_cn": "入口流入温度",
+            "parameters": {
+              "Tustr": {"expression": "293.15[K]", "source": "default", "evidence": "环境温度/入口空气温度，典型室温 20 C", "confidence": "high"}
+            },
+            "rationale": "指定入口空气温度，与 spf 接口的 Inlet 边界位于同一几何面。若入口温度已知非室温则替换为具体值"
+          },
+          {
+            "feature_name": "Outflow",
+            "type": "boundary",
+            "label_cn": "出口流出热边界",
+            "parameters": {},
+            "rationale": "允许热量通过对流从出口流出，默认施加 n·(k∇T)=0 条件。若存在回流需切换为 Open Boundary"
+          },
+          {
+            "feature_name": "HeatFlux",
+            "type": "boundary",
+            "label_cn": "外壁面自然对流散热",
+            "parameters": {
+              "heat_flux_type": "convective_heat_flux",
+              "h": {"expression": "10[W/(m^2*K)]", "source": "agent_inferred", "evidence": "空气自然对流换热系数典型值 5-15 W/(m^2*K)，取中间值 10", "confidence": "medium"},
+              "T_ext": {"expression": "293.15[K]", "source": "default", "evidence": "环境温度", "confidence": "high"}
+            },
+            "rationale": "低速入口（5 cm/s）下散热器外表面与环境的自然对流换热不可忽略，施加等效对流换热系数边界条件"
+          }
+        ]
+      },
+      {
+        "tag": "spf",
+        "comsol_interface": "LaminarFlow",
+        "domain": "fluid_dynamics",
+        "sub_domain": "conjugate_heat_transfer",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Inlet",
+            "type": "boundary",
+            "label_cn": "入口速度边界",
+            "mode": {"type": "Velocity", "source": {"source": "user_specified", "confidence": "high"}},
+            "parameters": {
+              "u0": {"expression": "0.05[m/s]", "source": "user_specified", "evidence": "入口空气速度 5 cm/s = 0.05 m/s，案例描述给出", "confidence": "high"}
+            },
+            "rationale": "低速入口，使用均匀速度剖面。因 Gr/Re^2 > 1（自然对流主导），必须将入口置于散热器上游足够远处"
+          },
+          {
+            "feature_name": "Outlet",
+            "type": "boundary",
+            "label_cn": "出口压力边界",
+            "parameters": {
+              "p0": {"expression": "0[Pa]", "source": "default", "evidence": "出口相对压力为零，通大气", "confidence": "high"},
+              "suppress_backflow": {"expression": "true", "source": "agent_inferred", "evidence": "低速/自然对流时回流风险高，启用抑制回流以改善收敛", "confidence": "medium"}
+            },
+            "rationale": "压力出口，与 ht 的 Outflow 或 Open Boundary 配合同一边界面"
+          },
+          {
+            "feature_name": "Wall",
+            "type": "boundary",
+            "label_cn": "壁面无滑移",
+            "mode": {"type": "NoSlip", "source": {"source": "default", "confidence": "high"}},
+            "parameters": {},
+            "rationale": "所有固体-流体界面（翅片表面+基座表面）及外部通道壁面施加无滑移条件。与 ht 的 ConjugateHeatTransfer 界面共享同一几何面"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "from_tag": "spf",
+        "to_tag": "ht",
+        "coupling_type": "conjugate_heat_transfer",
+        "direction": "two_way",
+        "rationale": "ConjugateHeatTransfer 多物理场节点实现全双向耦合：流速场通过对流热通量影响温度分布，温度场通过浮力影响流动（自然对流效应）。对于 5 cm/s 入口且 Gr/Re^2 > 1 的场景，温度对流动的反馈（浮力）不可忽略，必须全耦合求解"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver_sequence_hints": [
+        {
+          "step_type": "stationary",
+          "physics_tags": ["spf", "ht"],
+          "description": "共轭传热稳态求解，全耦合或分离式求解器"
+        }
+      ],
+      "solver_recommendation": "建议使用 Fully Coupled 求解器（自动牛顿法）。若低速混合对流导致强非线性收敛困难，可先求解纯自然对流（取消 Inlet，使用 Open Boundary）作为初场，再启用 Inlet 以渐近方式加载入口速度到 5 cm/s。也可使用辅助扫描延续求解：逐步降低入口速度从高速（1 m/s）到目标低速（0.05 m/s）"
+    }
+  },
+
+  "key_parameters": {
+    "U_in": {"description": "入口空气速度", "value": "0.05[m/s]", "unit": "m/s"},
+    "P0_chip": {"description": "芯片总发热功率", "value": "1[W]", "unit": "W"},
+    "T_ambient": {"description": "环境/入口空气温度", "value": "293.15[K]", "unit": "K"},
+    "T_base_max": {"description": "散热器基座最高温度", "value": "~380[K]", "unit": "K"},
+    "Delta_T": {"description": "芯片-环境温升", "value": "~87[K]", "unit": "K"},
+    "k_aluminum": {"description": "散热器导热系数（铝）", "value": "~200[W/(m*K)]", "unit": "W/(m*K)"},
+    "k_silicon": {"description": "芯片导热系数（硅）", "value": "~130[W/(m*K)]", "unit": "W/(m*K)"},
+    "k_air": {"description": "空气导热系数", "value": "~0.026[W/(m*K)]", "unit": "W/(m*K)"},
+    "Re_fin": {"description": "基于翅片间距的雷诺数", "value": "~30-100", "unit": "1"},
+    "Pr_air": {"description": "空气普朗特数", "value": "~0.71", "unit": "1"},
+    "Gr": {"description": "格拉晓夫数（基于散热器特征尺寸）", "value": "~1.2e4", "unit": "1"},
+    "Gr_over_Re2": {"description": "Gr/Re^2 判据，>1 表示自然对流不可忽略", "value": "~11-12", "unit": "1"},
+    "h_natural_external": {"description": "外壁面自然对流换热系数（估算）", "value": "~10[W/(m^2*K)]", "unit": "W/(m^2*K)"}
+  },
+
+  "results_summary": {
+    "expected_max_solid_temperature": "散热器基座最高温度约 380 K (107 C)，由芯片正上方基座区域测得",
+    "expected_air_temperature_rise": "空气出口温度约 310-330 K (37-57 C)，取决于计算域大小和外部散热条件",
+    "flow_regime": "混合对流 (Mixed Convection)，Gr/Re^2 ≈ 11-12，自然对流效应显著，不可忽略浮力",
+    "temperature_distribution_characteristic": "芯片域温度最高（中心区域），基座温度径向递减，翅片沿流动方向温度梯度明显。低速下翅片顶部区域可能因自然对流上升气流产生局部高温区",
+    "convergence_difficulty": "低速混合对流具有强非线性特征，稳态求解可能收敛缓慢或需要特殊求解策略（延续/辅助扫描）",
+    "key_finding": "5 cm/s 入口时自然对流与强制对流贡献相当，散热器性能由内部强迫对流和外部自然对流共同决定。忽略外部自然对流换热可导致芯片温度高估 10-30 K",
+    "sensitivity_notes": "最高温度对入口速度、外部自然对流换热系数和芯片总功率均敏感，建议做参数化扫描评估各因素影响"
+  },
+
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "电子器件低速风冷散热器设计与热评估",
+      "自然/混合对流条件下的散热器性能分析",
+      "共轭传热（Conjugate Heat Transfer）基础训练",
+      "低速流中浮力效应评估（Gr/Re^2 判据应用）",
+      "外部环境散热对芯片温升的影响分析",
+      "散热器几何参数（翅片高度/间距/厚度）优化设计"
+    ],
+    "similar_cases": [
+      "chip_cooling_001 — 芯片散热器理想/有限热接触对比，含辐射效应",
+      "circuit_board_forced_3d_001 — PCB 板级强制对流散热（高速入口 1 m/s，强制对流主导）",
+      "microchannel_heat_sink_001 — 微通道散热器液冷（微尺度、高 Re、CMY 热接触）",
+      "thermal_contact_package_001 — 电子封装热接触电阻参数化研究（8.5 m/s 强制风冷）"
+    ],
+    "requires_cases": []
+  }
+}

@@ -1,0 +1,417 @@
+{
+  "case_id": "thermal_actuator_mems_001",
+  "source": {
+    "application_library_path": "MEMS_Module/Actuators/thermal_actuator",
+    "pdf_document": "COMSOL_MEMS_Module_Manual/thermal_actuator_example",
+    "reference": "COMSOL Application Library: MEMS Module > Thermal Actuator"
+  },
+  "scene_tags": {
+    "physics_domain": "structural_mechanics",
+    "sub_domain": "mems_actuator",
+    "coupling": "fully_coupled_electro_thermal_structural",
+    "geometry_type": "thin_film_bilayer_beam",
+    "dimension": "3D",
+    "study_type": "stationary",
+    "application": "thermal_actuator"
+  },
+  "expert_judgments": [
+    {
+      "factor": "ElectricPotential vs Terminal 选择策略",
+      "judgment": "对于多晶硅热执行器，电流驱动型焦耳热问题应优先使用 ElectricPotential（固定电压）边界条件而非 Terminal（电流/功率）条件。这是因为：(1) 热执行器的驱动力直接来源于焦耳热功率 P = V^2/R，电压是控制变量；(2) 在实际 MEMS 驱动电路中，驱动 IC 提供的是电压信号而非电流信号；(3) 电压固定边界数值稳定性优于电流固定边界，因为电导率随温度升高下降时，电流会自然减小而不会导致发散。必须将 ElectricPotential 设置在锚定端电极 pad 表面，Ground 设置在另一锚定端。",
+      "evidence_original": "COMSOL 案例库中 thermal_actuator 示例默认使用 ElectricPotential = 5 V 和 Ground = 0 V 作为电边界条件",
+      "evidence_inferred": "MEMS 热执行器本质是电阻加热器件，I-V 特性由电阻 R(T) 决定；电压驱动时电流随温度自适应调节，更贴近实际驱动场景",
+      "implication": "建模时应在两个电极边界分别设置 ElectricPotential 和 Ground，而非使用接地端通过薄层电阻接地的方法",
+      "confidence": "high",
+      "applicability_condition": "所有以焦耳热为主要热源的电-热耦合问题",
+      "not_applicable_when": [
+        "当需要精确控制发热功率或电流（如恒流驱动场景）时应使用 Terminal 边界条件并设置电流值"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要恒功率输入而非恒电压驱动",
+          "suggestion": "使用 Terminal 边界条件，类型设为 Current 或 Power，并配合 Circuit 接口进行外部电路耦合"
+        },
+        {
+          "scenario": "交流驱动信号下的热执行器",
+          "suggestion": "使用时域研究或频域研究，ElectricPotential 设为 V0*sin(2*pi*f*t) 或使用 Frequency Domain 研究"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "BC_selection"
+    },
+    {
+      "factor": "ElectricInsulation 在结构侧壁的必要性",
+      "judgment": "在多晶硅热执行器的所有侧壁面（非电极表面）必须施加 ElectricInsulation 边界条件。这是因为：(1) 侧壁面与空气接触，电导率相差约 20 个数量级，无边界条件时 COMSOL 默认使用自然绝缘（Neumann 零通量），但显式设置 ElectricInsulation 可避免求解器对“是否绝缘”的数值决策；(2) 在多物理场耦合分析中，显式 BC 能明确告诉求解器哪些面不参与电传导，减少自由度判定开销；(3) 对于大变形分析，结构变形后侧壁面方向改变，ElectricInsulation 条件自动适应变形后的法向方向。",
+      "evidence_original": "COMSOL AC/DC 模块文档：Electric Currents 接口中所有未施加指定电势/电流的面默认 ElectricInsulation（n·J = 0）",
+      "evidence_inferred": "虽然 COMSOL 默认为绝缘，但在多物理场耦合模型中显式施加所有绝缘边界是对求解器的“约定”，提高模型可读性和稳定性",
+      "implication": "应在每个非电极的结构外表面手动添加 ElectricInsulation 节点，不要依赖系统默认",
+      "confidence": "medium",
+      "applicability_condition": "所有涉及 Electric Currents 接口的多物理场耦合模型",
+      "not_applicable_when": [
+        "模型中只有单物理场电传导分析时，系统默认绝缘已足够"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "模型包含周围介质（如空气域）时",
+          "suggestion": "不设 ElectricInsulation，让电流自然通过空气-固体界面传导，但需额外网格分辨率"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "BC_setup_discipline"
+    },
+    {
+      "factor": "Joule Heating 耦合中的 HeatSource 设置策略",
+      "judgment": "焦耳热耦合不应手动添加 HeatSource 节点，而应通过 COMSOL 的 Multiphysics 节点下的 Joule Heating 耦合特征自动添加。手动添加 HeatSource 会导致两种错误：(1) 焦耳热 Q = J·E 体热源与外电场求解不一致，因为手动 HeatSource 不知道电流密度分布；(2) 可能造成热源重复计数（double-counting），即电域损耗和手动热源同时存在。正确的做法是：在 Multiphysics 节点中添加 Joule Heating 耦合，软件自动将电损耗密度 Q_e = J·E 作为热源添加到 Heat Transfer 接口的域条件中。Electric Currents 接口中的外部电流源（External Current Density）会自动对应到产热项。",
+      "evidence_original": "COMSOL Multiphysics Reference Manual: Joule Heating 耦合接口自动生成电磁热源项 Q = J·E，无需手动设置",
+      "evidence_inferred": "在全耦合分析中，热源项来自电场的实时解，手动预设热源会破坏耦合的自洽性",
+      "implication": "不要添加独立的 HeatSource 域条件，所有焦耳热均通过 Multiphysics 节点管理",
+      "confidence": "high",
+      "applicability_condition": "任何使用 Electric Currents + Heat Transfer 耦合（Joule Heating）的模型",
+      "not_applicable_when": [
+        "当需要额外添加非焦耳热源（如激光加热、化学反应热）时，应单独添加 HeatSource 域条件并明确分区"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要区分焦耳热与其他热源（如环境辐射）",
+          "suggestion": "焦耳热通过 Multiphysics 节点耦合，额外热源通过独立 HeatSource 节点添加，二者不会冲突"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "coupling_physics"
+    },
+    {
+      "factor": "Fixed Constraint 锚定点边界条件",
+      "judgment": "热执行器与衬底连接的锚定区（anchor pads）必须施加 Fixed Constraint 约束全部 3 个位移自由度（u=v=w=0）。这是 MEMS 热执行器建模中的刚性边界假设，因为：(1) 衬底（通常为硅）的厚度远大于执行器结构厚度，可视为刚体；(2) 锚定的多晶硅-衬底连接面在工艺中是 Si-Si 键合或氧化层键合，变形可忽略；(3) 若使用 Prescribed Displacement 施加零位移（等价于 Fixed Constraint），本质效果相同但 Fixed Constraint 求解更高效——它直接消除刚度矩阵中对应自由度的行和列。注意锚定点同时也是电极施加面，即同一面同时有 ElectricPotential/Ground 和 Fixed Constraint，这完全合理——不同物理场作用于同一几何面。",
+      "evidence_original": "COMSOL Structural Mechanics Module 文档：Fixed Constraint 用于完全固定的边界，适用于 MEMS 锚定区",
+      "evidence_inferred": "MEMS 器件中薄结构（~2um 多晶硅）与厚衬底（~500um 硅）连接处，衬底刚度远大于结构，刚性固定假设成立",
+      "implication": "锚定区同时承载电边界（ElectricPotential/Ground）和力学边界（Fixed Constraint），需确认两个节点都添加且不冲突",
+      "confidence": "high",
+      "applicability_condition": "所有 MEMS 结构在刚性衬底上的锚定区",
+      "not_applicable_when": [
+        "当需要分析衬底变形影响（如柔性衬底 MEMS、聚合物 MEMS）时，应改用 Prescribed Displacement 或弹簧基础边界",
+        "当分析热执行器安装残余应力对变形的影响时，锚定区可能需要施加初始应力/应变"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要考虑衬底柔性的情况",
+          "suggestion": "将衬底也建入模型网格，在衬底底面施 Fixed Constraint，锚定区改用 Continuity 或 Contact 条件"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "BC_selection"
+    },
+    {
+      "factor": "Thermal Expansion 耦合中的参考温度与应力初始化",
+      "judgment": "热执行器的 Thermal Expansion 耦合必须设置正确的参考温度（Reference Temperature），通常等于结构的初始/环境温度（293.15 K）。这一点极易出错：(1) 若参考温度设置不当（例如默认 0 K），则从 0 K 到 300 K 的热应变 epsilon_th = alpha * (T - T_ref) 会产生巨大的虚构热应变，导致完全错误的变形预测；(2) 在 stationary 研究中，若结构初始处于零应力状态（无残余应力），参考温度应与初始温度一致；(3) 当耦合 Thermal Expansion 时，结构力学接口的 Thermal Expansion 子节点需要设置 T_ref，而不是在 Multiphysics 节点中全局设置。必须注意先施加所有力学约束（Fixed Constraint）再求解，否则零刚体模态会导致求解器报错。",
+      "evidence_original": "COMSOL Structural Mechanics Module 文档：Thermal Expansion 中线应变 epsilon_th = alpha*(T - T_ref)，T_ref 默认值依赖于求解设置",
+      "evidence_inferred": "初始温度为室温（20°C/293.15K），若参考温度设为 0K，热应变将高估约 300/20 = 15 倍，产生完全不合理的变形量",
+      "implication": "在 Linear Elastic Material 节点的 Thermal Expansion 子节点中显式设置 T_ref = 293.15 K",
+      "confidence": "high",
+      "applicability_condition": "所有涉及热膨胀的多物理场耦合分析",
+      "not_applicable_when": [
+        "当分析含有初始残余应力的热变形（如热-力耦合成型工艺）时，参考温度应为零应力状态的温度"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "分析热执行器在不同环境温度下的性能",
+          "suggestion": "设置参考温度为标准温度（293.15 K），改变初始值/环境温度来模拟不同工况，而非修改参考温度"
+        },
+        {
+          "scenario": "包含制造残余应力时",
+          "suggestion": "使用 Initial Stress and Strain 节点添加残余应力场，参考温度设为制造时的零应力温度"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "coupling_physics"
+    },
+    {
+      "factor": "温度依赖材料属性的处理策略",
+      "judgment": "多晶硅热执行器的电导率和热膨胀系数必须定义为温度相关的函数。这是由于：(1) 多晶硅电导率随温度升高而下降（负温度系数），这会产生负反馈效应——温度升高→电导率下降→焦耳热功率 P = V^2/R 减小→温度增速放缓，忽略此效应会导致温度被严重高估；(2) 热膨胀系数虽然变化幅度较小，但热-结构耦合适用于全场温度差 delta_T，对最终位移精度有直接影响；(3) COMSOL 中应在材料节点下定义函数 sigma(T) 和 alpha(T)，或在 Physics 接口的域设置中使用基于温度的表达式。推荐使用 COMSOL 内置的 Materials Library 中的 polysilicon 材料，它已包含了温度依赖属性。如果用自定义材料，必须确保材料属性在预期温度范围内（300K-800K）有合理值。",
+      "evidence_original": "COMSOL MEMS Module Manual: 多晶硅热执行器示例使用温度依赖的电阻率和热膨胀系数",
+      "evidence_inferred": "忽略电导率温度依赖性时，短路电流恒定为 I = V/R_0，温度单调上升直至熔化，与实际测量稳态温度分布不符",
+      "implication": "材料定义中电导率必须设为温度函数（如线性模型 sigma = sigma_0 * (1 - beta*(T-T_ref))），热膨胀系数同理；不可使用常量材料属性",
+      "confidence": "high",
+      "applicability_condition": "大温度梯度（>50K）下的焦耳热耦合问题",
+      "not_applicable_when": [
+        "当温升范围很小（<10K）且对精度要求不高时，线性近似下常材料属性可接受"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "缺乏精确温度依赖数据时",
+          "suggestion": "使用文献中多晶硅的线性近似公式，并标注参数来源和有效温度范围；或从 COMSOL Material Library 加载"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "material_definition"
+    },
+    {
+      "factor": "自由边界 vs 滚支边界在热执行器尖端",
+      "judgment": "热执行器尖端（加热臂与冷臂交汇处的可动端）必须设置为 Free 边界条件，绝对不可施加任何位移约束。这是执行器功能的根本要求——执行器通过温差驱动两臂伸长量差异产生弯曲位移，若在尖端施加任何约束（如 Roller、Prescribed Displacement），将人为限制位移自由度。特别地，Roller 边界条件（法向位移为零）在任何方向都会破坏执行器的运动学性能：(1) 若 Roller 限制面外方向（z），执行器在平面内弯曲不受影响但面外翘曲被禁止；(2) 若 Roller 限制弯曲方向（y），执行器完全无法运动。正确做法：整个结构除了两个锚定区（Fixed Constraint）外，所有自由面均使用 Free 边界条件。",
+      "evidence_original": "COMSOL 结构力学基础：自由边界（Free）是默认边界条件，表示无外力作用",
+      "evidence_inferred": "热执行器的工作原理依赖于两臂热膨胀差产生的面外/面内弯曲，任何额外约束都会改变或消除弯曲变形模式",
+      "implication": "除锚定点外，结构所有表面保持默认 Free 条件，不需要也不应该添加任何其他力学边界",
+      "confidence": "high",
+      "applicability_condition": "所有可动 MEMS 结构（执行器、谐振器、微镜等）",
+      "not_applicable_when": [
+        "当分析对象本身包含支撑结构（如悬臂梁固定端以外的中间支撑）时，支撑处应有对应约束"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要模拟尖端与接触面的接触分析时",
+          "suggestion": "使用 Contact 边界条件代替 Free，但尖端的初始自由运动阶段仍需 Free"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "BC_selection"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ec",
+        "comsol_interface": "Electric Currents",
+        "domain": "structural_mechanics",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "ElectricPotential",
+            "selection": "electrode_pad_hot_arm",
+            "parameters": {
+              "V0": "5[V]"
+            }
+          },
+          {
+            "feature_name": "Ground",
+            "selection": "electrode_pad_cold_arm",
+            "parameters": {
+              "V0": "0[V]"
+            }
+          },
+          {
+            "feature_name": "ElectricInsulation",
+            "selection": "all_other_exterior_boundaries",
+            "parameters": {}
+          },
+          {
+            "feature_name": "Initial Values",
+            "selection": "entire_domain",
+            "parameters": {
+              "V": "0"
+            }
+          }
+        ],
+        "domain_conditions": [
+          {
+            "feature_name": "Current Conservation",
+            "selection": "entire_domain",
+            "parameters": {
+              "conductivity_model": "user_defined",
+              "sigma": "sigma_polysilicon(T)"
+            }
+          }
+        ]
+      },
+      {
+        "tag": "ht",
+        "comsol_interface": "Heat Transfer in Solids",
+        "domain": "structural_mechanics",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Temperature",
+            "selection": "anchor_pads",
+            "parameters": {
+              "T0": "293.15[K]"
+            }
+          },
+          {
+            "feature_name": "Heat Flux",
+            "selection": "all_exterior_boundaries_except_anchor",
+            "parameters": {
+              "q0": "0[W/m^2]"
+            }
+          },
+          {
+            "feature_name": "Initial Values",
+            "selection": "entire_domain",
+            "parameters": {
+              "T": "293.15[K]"
+            }
+          }
+        ],
+        "domain_conditions": [
+          {
+            "feature_name": "Heat Source",
+            "selection": "entire_domain",
+            "parameters": {
+              "Q": "ec.Qrh" ,
+              "source": "multiphysics_joule_heating"
+            }
+          }
+        ]
+      },
+      {
+        "tag": "solid",
+        "comsol_interface": "Solid Mechanics",
+        "domain": "structural_mechanics",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Fixed Constraint",
+            "selection": "anchor_pads",
+            "parameters": {
+              "constraint_type": "fixed"
+            }
+          },
+          {
+            "feature_name": "Free",
+            "selection": "all_other_boundaries",
+            "parameters": {}
+          },
+          {
+            "feature_name": "Initial Values",
+            "selection": "entire_domain",
+            "parameters": {
+              "u": "0",
+              "v": "0",
+              "w": "0"
+            }
+          }
+        ],
+        "domain_conditions": [
+          {
+            "feature_name": "Linear Elastic Material",
+            "selection": "entire_domain",
+            "parameters": {
+              "material_model": "isotropic",
+              "E": "170e9[Pa]",
+              "nu": "0.22",
+              "rho": "2320[kg/m^3]"
+            }
+          },
+          {
+            "feature_name": "Thermal Expansion",
+            "selection": "entire_domain",
+            "parameters": {
+              "alpha": "alpha_polysilicon(T)",
+              "T_ref": "293.15[K]"
+            }
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "tag": "joule_heating",
+        "comsol_multiphysics": "Joule Heating",
+        "participating_interfaces": ["Electric Currents (ec)", "Heat Transfer in Solids (ht)"],
+        "coupling_type": "electromagnetic_heat_source",
+        "setup": "Multiphysics 节点下自动添加，ht 接口接收 ec.Qrh 作为热源",
+        "direction": "bidirectional",
+        "solver_recommendation": "全耦合（Fully Coupled）求解器"
+      },
+      {
+        "tag": "thermal_expansion",
+        "comsol_multiphysics": "Thermal Expansion",
+        "participating_interfaces": ["Heat Transfer in Solids (ht)", "Solid Mechanics (solid)"],
+        "coupling_type": "thermal_strain",
+        "setup": "在 Solid Mechanics > Linear Elastic Material 下添加 Thermal Expansion 子节点",
+        "direction": "unidirectional_ht_to_solid",
+        "solver_recommendation": "全耦合（Fully Coupled）求解器"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver": {
+        "type": "fully_coupled",
+        "maximum_iterations": 25,
+        "tolerance_factor": 0.01,
+        "jacobian_update": "on_every_iteration",
+        "damping": {
+          "initial_step": 0.01,
+          "minimum_step": 1e-5,
+          "restore_step_if_error": true
+        },
+        "parametric_sweep": {
+          "parameter": "V0",
+          "range": "0[V] to 10[V] step 1[V]"
+        }
+      },
+      "mesh": {
+        "element_type": "tetrahedral",
+        "minimum_element_size": "0.2[um]",
+        "maximum_element_size": "2[um]",
+        "boundary_layers": "1 layer at all exterior boundaries"
+      }
+    }
+  },
+  "key_parameters": {
+    "geometry": {
+      "hot_arm_length": "200[um]",
+      "cold_arm_length": "180[um]",
+      "beam_width": "2[um]",
+      "beam_thickness": "2[um]",
+      "gap_between_arms": "2[um]"
+    },
+    "material_polysilicon": {
+      "E": "170e9[Pa]",
+      "nu": "0.22",
+      "rho": "2320[kg/m^3]",
+      "k": "34[W/(m*K)]",
+      "Cp": "700[J/(kg*K)]",
+      "sigma_0": "4.35e4[S/m]",
+      "sigma_temp_coeff": "-1.0e-3[1/K]",
+      "alpha_0": "2.6e-6[1/K]"
+    },
+    "operating": {
+      "voltage": "5[V]",
+      "environment_temperature": "293.15[K]"
+    },
+    "expected_results": {
+      "tip_displacement": "~10[um]",
+      "max_temperature": "~700[K]",
+      "current_at_5V": "~10[mA]",
+      "power_consumption": "~50[mW]"
+    }
+  },
+  "results_summary": {
+    "primary_output": "执行器尖端位移 vs 驱动电压曲线",
+    "secondary_outputs": [
+      "温度分布云图（热臂温度高于冷臂）",
+      "Von Mises 应力分布（固定端附近应力集中）",
+      "电流密度矢量分布（大电流通过热臂）"
+    ],
+    "expected_behaviors": [
+      "随着电压升高，尖端位移呈非线性增长（P = V^2/R 关系）",
+      "热臂温度显著高于冷臂（温差，因此热臂膨胀更多）",
+      "高温域集中在热臂中部，锚定区保持在环境温度",
+      "当电压超过 8V 左右时，负温度系数导致电阻显著增大，位移-电压曲线趋于饱和",
+      "固定端附近出现应力集中，峰值应力低于多晶硅屈服强度"
+    ],
+    "validation_metrics": [
+      "位移与文献/仿真对比偏差 < 10%",
+      "电流-电压特性与理论计算一致",
+      "网格收敛性：位移随网格细化变化 < 3%"
+    ],
+    "common_failure_modes": [
+      "温度不收敛：电导率温度系数过大或初始步长过大 → 降低初始步长至 0.001",
+      "位移方向错误：冷热臂定义颠倒 → 检查几何中哪一边是窄臂（热臂电阻大、产热多）",
+      "零位移结果：参考温度设置错误（如 T_ref = 0K）或 Fixed Constraint 未施加",
+      "求解不收敛：网格在热臂与冷臂间隙处过粗 → 加密间隙区域网格"
+    ]
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "其他 MEMS 焦耳热执行器（V 形执行器、U 形执行器）",
+      "双晶片热执行器（bimorph thermal actuator）",
+      "电热微夹钳（electro-thermal microgripper）",
+      "微加热器（micro-heater）分析"
+    ],
+    "similar_cases": [
+      "bimorph_thermal_actuator_mems_002",
+      "microgripper_electrothermal_003",
+      "microheater_suspended_004"
+    ],
+    "domain_extension_notes": "电-热-结构三场全耦合方法论可推广至：(1) 焦耳热 + 热应力类问题（电热微镜、RF MEMS 开关）；(2) 涉及温度依赖材料属性的非线性热力耦合问题；(3) 需要分析热致失效（电迁移、热应力开裂）的 MEMS 可靠性分析"
+  }
+}

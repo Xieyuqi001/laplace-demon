@@ -1,0 +1,444 @@
+{
+  "case_id": "electrostatic_cantilever_001",
+  "source": {
+    "application_library_path": "MEMS_Module/Actuators/cantilever_switch_pull_in",
+    "pdf_document": "COMSOL_MEMS_Module_Manual/ch06_electrostatic_cantilever_pull_in",
+    "reference": "COMSOL Application Library: MEMS Module > Electrostatically Actuated Cantilever Pull-In"
+  },
+  "scene_tags": {
+    "physics_domain": "structural_mechanics",
+    "sub_domain": "mems_cantilever_pull_in",
+    "coupling": "fully_coupled_electrostatic_structural_ale",
+    "geometry_type": "cantilever_beam_parallel_gap",
+    "dimension": "3D",
+    "study_type": "stationary_with_continuation",
+    "application": "electrostatic_cantilever_switch"
+  },
+  "expert_judgments": [
+    {
+      "factor": "偏置电压分配策略：Cantilever 与 Substrate 的电边界配置",
+      "judgment": "静电悬臂梁的偏置电压配置有两种可行方案，但推荐将 ElectricPotential 施加在可动悬臂梁表面、Ground 施加在固定衬底表面。理由如下：(1) 数值稳定性——悬臂梁在变形过程中其表面法向方向持续变化，ElectricPotential 边界条件仅要求电势恒定 V=V0，不依赖法向方向，而 Ground 边界固定在静止不动的衬底上，计算收敛性更好；(2) 物理直观性——实际 MEMS 驱动中，偏置电压施加在悬臂梁（信号线连接），衬底直接接地（芯片衬底电位），与实际工艺一致；(3) 动网格兼容性——ALE 中悬臂梁表面标记为 Prescribed Mesh Displacement（跟随结构位移），电势边界随网格移动自动保持固定电势值，衬底侧 Ground 在静止网格上无需额外处理。若反选方案（衬底接 ElectricPotential、悬臂梁接 Ground），则 Ground 在动网格边界上虽也可工作，但不利于后续模型扩展（如集成驱动电路）。必须注意：Electrostatics 接口中 ElectricPotential 应设置在悬臂梁的**下表面**（面向间隙的那一面），上表面和侧壁默认为 Zero Charge，这是正确的——因为静电场仅存在于悬臂梁与衬底之间的间隙域中。",
+      "evidence_original": "COMSOL Application Library cantilever_switch_pull_in 示例使用 Cantilever = ElectricPotential, Substrate = Ground",
+      "evidence_inferred": "静电场分布在悬臂梁下表面-间隙-衬底上表面之间形成电容结构；悬臂梁上表面和侧壁的电场贡献可忽略（与远场之间的距离远大于间隙），设为 Zero Charge 合理",
+      "implication": "建模时在 Electrostatics 接口中添加 ElectricPotential 节点选悬臂梁下表面、Ground 节点选衬底上表面；悬臂梁其他表面、衬底其他表面不额外设 BC（默认 Zero Charge）",
+      "confidence": "high",
+      "applicability_condition": "所有平行板构型的静电驱动 MEMS 器件（悬臂梁、桥式开关、微镜等）",
+      "not_applicable_when": [
+        "当悬臂梁接地而衬底加载偏压（如一些特殊 RF MEMS 设计）时，应反转 ElectricPotential 和 Ground 的选择",
+        "当间隙域包含电荷层（electret 或驻极体）时，需要额外 Space Charge Density 域条件"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要模拟驱动电路外部电容充电过程",
+          "suggestion": "使用 Terminal 边界条件替代 ElectricPotential，并配合 Circuit 接口耦合外部 RC 电路，可模拟电压爬升过程的瞬态响应"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "BC_selection"
+    },
+    {
+      "factor": "Fixed Constraint 在悬臂梁固定端的应用",
+      "judgment": "悬臂梁与衬底连接的固定端（anchor）必须施加 Fixed Constraint，约束全部 3 个位移自由度 (u=v=w=0)。这是 MEMS 悬臂梁建模的刚性边界假设，关键点在于：(1) 固定端的几何模型简化为一个端面的全约束，实际工艺中是悬臂梁多晶硅薄膜与硅衬底之间的键合界面，变形量相比梁长（~200um）可忽略；(2) Fixed Constraint 比 Prescribed Displacement (u=0,v=0,w=0) 效率更高——Fixed Constraint 直接消除刚度矩阵对应行和列，而 Prescribed Displacement 采用罚函数或约束方程方法增加求解方程数。对于大变形分析（几何非线性启用），Fixed Constraint 的收敛性也优于 Prescribed Displacement；(3) 固定端面同时也是 ElectricPotential 施加面的延伸区域吗？不是。固定端面实际是锚定区的支撑柱侧壁或底面，该处不构成电容间隙的一部分，因此不应在其上施加 ElectricPotential——ElectricPotential 仅施加在悬臂梁下表面的可动部分。这一点极易出错：初学者往往把 Fixed Constraint 设在整个悬臂梁一端的一个面上，却把 ElectricPotential 也设在该面，导致静电边界和力学边界混淆。",
+      "evidence_original": "COMSOL Structural Mechanics Module 文档：Fixed Constraint 强制所有位移分量为零",
+      "evidence_inferred": "悬臂梁固定端紧邻衬底但两者几何分离（间隙存在），固定端面在几何上是悬臂梁延伸至衬底支撑立柱顶面的连接面，此处无对向电极面（被衬底立柱占据），因此不构成平行板电容结构",
+      "implication": "在 Solid Mechanics 接口中添加 Fixed Constraint 节点，选择悬臂梁固定端的端面（即梁与支撑立柱的连接面）；确保该面**不在** Electrostatics 的 ElectricPotential 选择中",
+      "confidence": "high",
+      "applicability_condition": "所有 MEMS 固定-自由悬臂梁结构，以及固定-固定桥式结构的两端",
+      "not_applicable_when": [
+        "当分析开关闭合状态的接触力学（接触碰撞、黏附）时，固定端假设仍然成立，但可动端需要 Contact 边界条件代替 Free"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要分析支撑结构的柔性（如悬浮衬底 MEMS）",
+          "suggestion": "将支撑柱也建入模型网格，支撑柱底面施 Fixed Constraint，悬臂梁-支撑柱界面使用 Continuity 条件"
+        },
+        {
+          "scenario": "悬臂梁存在初始预应力（如残余应力梯度引起的起翘）",
+          "suggestion": "在 Linear Elastic Material 下添加 Initial Stress and Strain 节点，或使用 Thermal Expansion 施加等效预应力场"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "BC_selection"
+    },
+    {
+      "factor": "静电力施加方式：Boundary Load 手算 vs Electromechanical Forces 耦合",
+      "judgment": "推荐使用 Multiphysics 节点下的 Electromechanical Forces (EMF) 耦合来施加静电吸引力，而非手动添加 Boundary Load。核心理由：(1) EMF 耦合自动计算 Maxwell 应力张量在悬臂梁表面的法向和切向分量，即表面牵引力 T_i = es.T_ij * n_j，完全基于 Electrostatics 接口的实时电场解，保证耦合的自洽性；(2) 手动 Boundary Load 需要编写 es.T 应力张量表达式（如法向分量为 es.T_nx、es.T_ny、es.T_nz），表达式复杂且容易遗漏切向分量（对于弯曲变形后倾斜的表面，切向分量不可忽略）；(3) EMF 耦合同时自动将结构位移映射回动网格（ALE）的网格位移——这是完整双向耦合的关键，手动 Boundary Load 不包含此映射；(4) 在 pull-in 临界点附近，电场梯度极大，EMF 耦合的 Jacobian 矩阵解析计算比手动公式的数值扰动更准确，直接影响临界电压的预测精度。一个常见的误解是认为 EMF 耦合会产生额外计算开销——实际上它仅由一个 Maxwell 应力张量积分节点构成，计算量几乎为零。",
+      "evidence_original": "COMSOL Multiphysics Reference Manual: Electromechanical Forces 耦合自动生成 Maxwell 应力张量的边界载荷",
+      "evidence_inferred": "在 pull-in 临界点（dv/dV → inf），求解器 Jacobian 的精确性直接影响能否收敛到临界点。解析 Jacobian（EMF） vs 数值扰动（手动 Boundary Load）的差异在临界点附近放大",
+      "implication": "在 Model Builder 中创建 Multiphysics > Electromechanical Forces 耦合节点，选择参与界面 Electrostatics (es) 和 Solid Mechanics (solid)；不要在 Solid Mechanics 下手动添加 Boundary Load 节点",
+      "confidence": "high",
+      "applicability_condition": "所有涉及静电力驱动变形的机电耦合 MEMS 问题",
+      "not_applicable_when": [
+        "当需要施加非线性静电力（如考虑 Casimir 力、van der Waals 力等微观力）时，需在 Boundary Load 中添加额外力项，与 EMF 的 Maxwell 应力叠加"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "仅需计算电场分布不求解结构变形（单场分析）",
+          "suggestion": "不需要 EMF 耦合，只需 Electrostatics 接口分析即可"
+        },
+        {
+          "scenario": "深亚微米间隙（< 100 nm）中的 Casimir 力影响不可忽略时",
+          "suggestion": "保留 EMF 耦合，同时在 Solid Mechanics > Boundary Load 中添加 Casimir 压力表达式作为额外载荷"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "coupling_physics"
+    },
+    {
+      "factor": "动网格(ALE)位移边界配置：几何域内各边界的自由度策略",
+      "judgment": "静电悬臂梁的 ALE 动网格配置是模型收敛性的关键，核心原则是“结构表面跟随固体位移，衬底表面完全固定，外边界各向自由”。具体配置如下：(1) 悬臂梁下表面（面向间隙）——Prescribed Mesh Displacement，三个分量设置为 solid.u、solid.v、solid.w，即网格跟随结构变形；这是强制的双向耦合接口，没有它 ALE 无法知道梁的变形量；(2) 衬底上表面（面向间隙）——Fixed Mesh (dx=0, dy=0, dz=0)，因为衬底是刚性的；(3) 间隙域的侧面边界——Prescribed Mesh Displacement 设为零法向位移（即对应侧面法向分量为 0，切向方向自由），推荐使用 Prescribed Mesh Displacement 仅约束法向 (dx*nx+dy*ny+dz*nz=0) 而非全约束，这样允许网格在侧向轻微滑动以改善变形后的单元质量；(4) 间隙域的底面（衬底下表面，如果间隙域是独立几何体）——Fixed Mesh (dx=0, dy=0, dz=0)。最容易忽视的问题：悬臂梁上表面（不面向间隙的那一侧）是否需要 ALE？不需要——上表面在空气域中，只要该域是静止域（不包含在 ALE 变形域中），上表面根本不在变形域内。ALE 变形域只需覆盖**间隙区域**，悬臂梁上表面及上方的空气域可完全排除在 ALE 之外。若因建模简化将整个包围盒作为 ALE 域，应在悬臂梁上表面也设置 Prescribed Mesh Displacement = solid.u 等，但这样增加了不必要的计算量。",
+      "evidence_original": "COMSOL MEMS Module Manual: ALE 移动网格配置中，固体表面使用 Prescribed Mesh Displacement = solid displacement vector",
+      "evidence_inferred": "间隙域的侧面边界约束程度直接影响网格质量：全约束（dx=0, dy=0, dz=0）会在悬臂梁端部附近的侧面产生严重畸变网格；法向约束允许切向滑动则网格重新分布能力更好",
+      "implication": "只将间隙空气域设为动网格变形域（Moving Mesh 域特征），悬臂梁下表面设为 Prescribed Mesh Displacement (dx=solid.u, dy=solid.v, dz=solid.w)，衬底上表面设为 Fixed Mesh，侧面法向固定",
+      "confidence": "medium",
+      "applicability_condition": "所有包含可变形固体和流体/间隙域的 ALE 模型",
+      "not_applicable_when": [
+        "当使用完整瞬态分析（时间相关研究），悬臂梁入水/接触时 ALE 配置需要额外的网格重划分（remeshing）或 adaptive mesh refinement",
+        "当间隙域使用薄层近似（Shell 或 Gap 单元）代替全 3D 体网格时，不需要 ALE"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "极端大变形（接近 pull-in 时间隙几乎闭合）",
+          "suggestion": "在 ALE 中使用 Hyperelastic 平滑方法（Mesh > Smoothing > Hyperelastic），相比 Winslow 平滑在大扭曲下更稳定；仍不收敛时启用 Automatic Remeshing"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "BC_setup_discipline"
+    },
+    {
+      "factor": "Pull-in 临界点求解策略：连续法(Continuation) vs 参数扫描+辅助扫描",
+      "judgment": "静电悬臂梁的 pull-in 现象是一个 saddle-node 分岔点：电压超过临界值后平衡解消失，结构动态塌缩。COMSOL 中求解 pull-in 电压最可靠的方法是使用**辅助扫描（Auxiliary Sweep）配合参数连续**，而不是普通的参数扫描（Parametric Sweep）。关键策略如下：(1) 使用 Stationary 研究步，在 Study > Parametric Sweep 中设置电压参数 V_bias 从 0 到略超过预期 pull-in 电压（如 0~50V），步长适当（如 1V）；(2) 在 Solver Configurations > Stationary Solver 1 > Parametric 节点中启用 Continuation（Extension）——该算法以上一个参数步的解作为下一个参数步的初始猜测，在分岔点处通过逐步减小步长和增加迭代次数来逼近临界点；(3) 关键设置：在 Fully Coupled 节点中设置阻尼因子初始值 0.01~0.1（非默认的 1.0），最小阻尼因子 1e-6，使得求解器在临界点附近可以走很小的步长来维持收敛；(4) 预测 pull-in 电压的标志——求解器在某个电压步长不再收敛（即使 Continuation 也无法克服），则该电压的上一步即为计算得到的 pull-in 电压；(5) 追踪 unstable 分支需要更高级的 arc-length continuation（Riks 方法），COMSOL 的 Continuation 本质上是伪弧长法的简化实现；若需要完整的后屈曲路径，需要使用 Time-Dependent 研究步中快速电压斜坡加载（如 V(t)=V0*t/t_ramp）并开启事件检测。一个常见误区是使用 Linearly Ramped 辅助扫描 + 参数扫描——实际上 Continuation 扩展已经内置在 Parametric 节点中，不需要额外添加。",
+      "evidence_original": "COMSOL Multiphysics Reference Manual: Parametric Sweep with Continuation Extension 可用于跟踪分岔点",
+      "evidence_inferred": "Pull-in 物理本质是结构刚度矩阵在临界点处奇异（det(K) = 0），数值上表现为 Newton 迭代不再收敛；Continuation 方法通过沿载荷-位移路径添加约束方程克服该奇异性",
+      "implication": "研究设置中启用 Continuation，Fully Coupled 求解器设置低初始阻尼和允许的最小阻尼，Parametric Sweep 覆盖预期 pull-in 电压范围",
+      "confidence": "high",
+      "applicability_condition": "所有涉及静态失稳/分岔（snap-through、pull-in、buckling）的 MEMS 问题",
+      "not_applicable_when": [
+        "当仅需计算 pull-in 电压的近似解析值（如平行板模型 V_pi = sqrt(8*k*g^3/(27*epsilon*A))），无需完整数值模拟时",
+        "当需要跟踪 pull-in 后动态响应（接触、黏附、反弹）时，必须使用 Time Dependent 研究"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要精确确定 pull-in 电压且 Continuation 仍不收敛",
+          "suggestion": "对电压最后几个收敛步附近做细化扫描（如从 39V 到 41V 步长 0.1V），配合更小的阻尼初始值（0.001）和更多迭代次数（50次）"
+        },
+        {
+          "scenario": "需要完整 pull-in 动态过程（塌缩时间、接触速度）",
+          "suggestion": "使用 Time Dependent 研究，电压阶跃加载（step function），启用事件检测（Events > Indicator），在间隙即将闭合时停止求解"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "study_setup"
+    },
+    {
+      "factor": "几何非线性对 pull-in 电压预测的关键性影响",
+      "judgment": "静电悬臂梁在 pull-in 附近的变形量通常为间隙高度的 30%-50%（~0.3-0.5 um），对于典型间隙 1 um 来说，梁厚度为 1-2 um 时，应变可能达到 0.1%-1% 量级。是否启用几何非线性（Geometric Nonlinearity）对 pull-in 电压预测有显著影响（通常差异 5%-15%）。判断准则如下：(1) 若间隙与梁厚之比 g/t > 1（即间隙大于梁厚），且预期转角 > 5° 时，**必须启用**几何非线性——因为此时薄膜应力（membrane stress）对弯曲刚度的贡献不可忽略；(2) 几何非线性的物理含义：在 Solid Mechanics > Linear Elastic Material 节点中勾选 Include geometric nonlinearity，COMSOL 使用 Green-Lagrange 应变和第二 Piola-Kirchhoff 应力描述变形，刚度矩阵包含初始位移和初始应力贡献（即应力刚化效应）；(3) 对小变形（梁端位移 < 间隙的 10%），几何非线性影响可忽略，但**在 pull-in 分析中**仍建议启用，因为 pull-in 临界点本身就是一种几何非线性驱动的失稳（模态交互、膜力硬化与静电力软化的平衡）；(4) 启用几何非线性后，ALE 的网格变形也使用大变形公式一致描述，避免小变形近似下网格体积错误。最大的风险是几何非线性启用后收敛性变差（因为刚度矩阵不再对称），但这对 pull-in 分析来说是可接受且必要的。",
+      "evidence_original": "COMSOL Structural Mechanics Module 文档：几何非线性启用 Green-Lagrange 应变和应力刚化效应",
+      "evidence_inferred": "静电悬臂梁 pull-in 时，梁中截面伸长（中性轴位置变化）产生薄膜应力，该应力改变了梁的弯曲刚度。几何非线性捕捉到此效应，小变形理论会低估刚度从而低估 pull-in 电压",
+      "implication": "在 Solid Mechanics > Linear Elastic Material 中勾选 Include geometric nonlinearity；确保研究设置为大变形（Study > Stationary 中自动适配）",
+      "confidence": "high",
+      "applicability_condition": "所有变形量超过特征尺寸（厚度/间隙）10% 的结构力学问题",
+      "not_applicable_when": [
+        "当悬臂梁厚度远大于间隙（如 g/t < 0.1），且偏置电压很低（位移 < 0.1*g）时，小变形假设可满足工程精度",
+        "纯电磁场分析（不涉及结构力学）无需几何非线性"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "初步扫参时希望加速计算",
+          "suggestion": "先关闭几何非线性做粗扫确定 pull-in 大致电压范围，再在精细扫描中开启几何非线性获取精确值"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "physics_assumption"
+    },
+    {
+      "factor": "间隙网格质量控制：pull-in 收敛对网格密度的敏感性",
+      "judgment": "静电悬臂梁间隙（gap）区域的网格质量直接决定 pull-in 计算的成败。关键要点如下：(1) 间隙高度方向至少需要 4-6 层单元——在 ~1um 的间隙中，若只有 1-2 层四面体单元，电场梯度无法准确解析，导致静电力积分误差 > 20%，pull-in 电压偏差可达 10V 以上；(2) 边界层（Boundary Layer）强制要求——在悬臂梁下表面和衬底上表面的电场集中区域，必须添加边界层网格（至少 3-5 层，总拉伸比 < 20），因为电场在电极表面附近有 1/r 奇异性；(3) 悬臂梁自由端下方为电场奇异点区域，该处需要局部加密（网格尺寸 < 0.05 um）；(4) 网格变形后的质量监控——在求解过程中应监控网格质量（Mesh Quality），若最小单元质量低于 0.01（按 scaled Jacobian），则结果不可信；(5) 网格自适应性：在 ALE 变形导致某个区域的网格过度扭曲时，应使用 Automatic Remeshing 功能（如果单元质量低于阈值，自动停止并重新划分网格后继续求解）。一个常见错误：只关心结构域的网格密度而忽略间隙域网格。实际上，pull-in 电压对间隙网格密度极其敏感——间隙网格越密，计算得到的 pull-in 电压越接近收敛值（通常从粗网格到细网格的变化为单调递减）。",
+      "evidence_original": "COMSOL MEMS Module Manual: 静电 MEMS 模拟中至少需要 3-5 层边界层网格解析电极边缘电场",
+      "evidence_inferred": "静电力来自 Maxwell 应力张量在固体表面的积分，其精度依赖于表面电场法向梯度 E_n = -dV/dn 的准确数值；梯度计算要求网格在法向有足够分辨率，边界层网格是最经济的方式",
+      "implication": "间隙域使用 mapped/swept 网格或自由四面体加边界层，高度方向不少于 4 层，电极边缘局部加密；监控求解过程中的最小网格质量；考虑启用 Automatic Remeshing",
+      "confidence": "high",
+      "applicability_condition": "所有包含窄间隙（g < 10 um）的静电 MEMS 模拟",
+      "not_applicable_when": [
+        "当使用降阶模型（如平行板电容公式近似静电力）代替全 3D 电场求解时，不需要间隙网格——但这是近似方法，不推荐用于精确 pull-in 预测"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "网格数量过大导致计算时间不可接受",
+          "suggestion": "使用 2D 轴对称模型（如果几何允许）将网格量降低 1-2 个数量级；或使用 2D 平面应变近似，间隙区域仍保持边界层网格"
+        },
+        {
+          "scenario": "无法收敛到 pull-in，怀疑是网格质量导致",
+          "suggestion": "逐步加密间隙网格（从 2 层到 6 层高度方向）做网格收敛性测试，观察 pull-in 电压是否趋于定值；同时检查 ALE 变形后的最差单元质量"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "mesh_quality"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "es",
+        "comsol_interface": "Electrostatics",
+        "domain": "air_gap",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "ElectricPotential",
+            "selection": "cantilever_bottom_surface",
+            "parameters": {
+              "V0": "V_bias[V]",
+              "unit": "V"
+            }
+          },
+          {
+            "feature_name": "Ground",
+            "selection": "substrate_top_surface",
+            "parameters": {
+              "V0": "0[V]"
+            }
+          },
+          {
+            "feature_name": "Initial Values",
+            "selection": "air_gap_domain",
+            "parameters": {
+              "V": "0[V]"
+            }
+          }
+        ],
+        "domain_conditions": [
+          {
+            "feature_name": "Charge Conservation",
+            "selection": "air_gap_domain",
+            "parameters": {
+              "permittivity_model": "relative",
+              "epsilon_r": "1"
+            }
+          }
+        ]
+      },
+      {
+        "tag": "solid",
+        "comsol_interface": "Solid Mechanics",
+        "domain": "cantilever_domain",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Fixed Constraint",
+            "selection": "cantilever_fixed_end_face",
+            "parameters": {
+              "constraint_type": "fixed",
+              "ux": "0",
+              "uy": "0",
+              "uz": "0"
+            }
+          },
+          {
+            "feature_name": "Free",
+            "selection": "all_other_cantilever_boundaries",
+            "parameters": {}
+          },
+          {
+            "feature_name": "Initial Values",
+            "selection": "cantilever_domain",
+            "parameters": {
+              "u": "0",
+              "v": "0",
+              "w": "0"
+            }
+          }
+        ],
+        "domain_conditions": [
+          {
+            "feature_name": "Linear Elastic Material",
+            "selection": "cantilever_domain",
+            "parameters": {
+              "material_model": "isotropic",
+              "E": "170e9[Pa]",
+              "nu": "0.22",
+              "rho": "2320[kg/m^3]",
+              "geometric_nonlinearity": "on"
+            }
+          }
+        ]
+      },
+      {
+        "tag": "ale",
+        "comsol_interface": "Moving Mesh",
+        "domain": "air_gap_domain",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Prescribed Mesh Displacement",
+            "selection": "cantilever_bottom_surface",
+            "parameters": {
+              "dx": "solid.u",
+              "dy": "solid.v",
+              "dz": "solid.w"
+            }
+          },
+          {
+            "feature_name": "Fixed Mesh",
+            "selection": "substrate_top_surface",
+            "parameters": {
+              "dx": "0",
+              "dy": "0",
+              "dz": "0"
+            }
+          },
+          {
+            "feature_name": "Prescribed Mesh Displacement",
+            "selection": "air_gap_side_boundaries",
+            "parameters": {
+              "dx_nx_plus_dy_ny_plus_dz_nz": "0"
+            }
+          }
+        ],
+        "domain_conditions": [
+          {
+            "feature_name": "Free Deformation",
+            "selection": "air_gap_domain",
+            "parameters": {
+              "smoothing_method": "hyperelastic",
+              "mesh_quality_measure": "scaled_Jacobian"
+            }
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "tag": "electromechanical_forces",
+        "comsol_multiphysics": "Electromechanical Forces",
+        "participating_interfaces": ["Electrostatics (es)", "Solid Mechanics (solid)", "Moving Mesh (ale)"],
+        "coupling_type": "maxwell_stress_tensor_boundary_load",
+        "setup": "Multiphysics 节点下添加 Electromechanical Forces，es 接口的 Maxwell 应力张量自动作为边界载荷作用于 solid，同时 ALE 接收 solid 位移作为网格位移",
+        "direction": "bidirectional_es_solid_ale",
+        "solver_recommendation": "全耦合（Fully Coupled）求解器"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver": {
+        "type": "fully_coupled",
+        "parametric_sweep_with_continuation": {
+          "parameter_name": "V_bias",
+          "parameter_range": "0[V] to 50[V] step 1[V]",
+          "continuation_extension": "enabled",
+          "continuation_tuning": "automatic"
+        },
+        "fully_coupled_settings": {
+          "maximum_iterations": 35,
+          "tolerance_factor": 0.01,
+          "jacobian_update": "on_every_iteration",
+          "damping": {
+            "initial_step": 0.05,
+            "minimum_step": 1e-6,
+            "restore_step_if_error": true
+          }
+        }
+      },
+      "mesh": {
+        "domain_meshing": {
+          "air_gap": {
+            "element_type": "tetrahedral_with_boundary_layers",
+            "boundary_layers": {
+              "number": 5,
+              "stretching_factor": 1.15,
+              "thickness": "0.1[um]"
+            },
+            "maximum_element_size": "0.3[um]",
+            "minimum_element_size": "0.01[um]"
+          },
+          "cantilever": {
+            "element_type": "swept_hexahedral",
+            "number_of_elements_through_thickness": 3,
+            "maximum_element_size": "5[um]"
+          }
+        },
+        "automatic_remeshing": {
+          "enabled": false,
+          "trigger_condition": "min_quality_scale_Jacobian < 0.01"
+        }
+      }
+    }
+  },
+  "key_parameters": {
+    "geometry": {
+      "cantilever_length": "200[um]",
+      "cantilever_width": "20[um]",
+      "cantilever_thickness": "1.5[um]",
+      "initial_gap_height": "1.0[um]",
+      "substrate_thickness": "5[um]",
+      "air_gap_width_extension": "10[um] (from cantilever edges to side boundaries)"
+    },
+    "material_cantilever_silicon": {
+      "E": "170e9[Pa]",
+      "nu": "0.22",
+      "rho": "2320[kg/m^3]",
+      "epsilon_r": "11.7"
+    },
+    "material_air_gap": {
+      "epsilon_r": "1.0",
+      "conductivity": "0[S/m]"
+    },
+    "operating": {
+      "bias_voltage_range": "0[V] to 100[V]",
+      "environment_temperature": "293.15[K]"
+    },
+    "expected_results": {
+      "pull_in_voltage": "~40[V]",
+      "tip_displacement_at_pull_in": "~0.3[um] to 0.5[um] (gap/3 to gap/2)",
+      "initial_resonant_frequency": "~30[kHz] to 50[kHz]",
+      "electrostatic_fringing_field_effect": "reduces pull_in voltage by 5% to 10% vs parallel plate model"
+    }
+  },
+  "results_summary": {
+    "primary_output": "悬臂梁尖端位移 vs 偏置电压曲线，标注 pull-in 电压位置",
+    "secondary_outputs": [
+      "间隙电场分布云图（随电压升高电场在梁尖端增强）",
+      "悬臂梁变形后的 Von Mises 应力分布（固定端根部和梁根部应力集中）",
+      "Maxwell 应力张量在梁表面的分布（决定局部静电力）",
+      "网格变形质量监控（Scaled Jacobian 最小值 vs 电压的关系图）"
+    ],
+    "expected_behaviors": [
+      "低电压区（V < 20V）：尖端位移与电压平方近似成线性关系（delta ~ V^2），梁保持近似平直",
+      "中等电压区（20V < V < pull-in）：位移-电压关系呈现非线性陡增（几何非线性 + 静电力增强效应），梁出现明显弯曲",
+      "临界点（V = pull-in）：位移-电压曲线斜率达到无穷大（ds/dV -> inf），求解器收敛阈值处即为 pull-in 电压",
+      "pull-in 后行为（超出本 stationary 研究范围）：梁动态塌缩至接触衬底，产生冲击和可能的黏附/反弹",
+      "固定端根部：始终为应力最大值区域，von Mises 应力与梁的厚度和材料屈服强度相关",
+      "电场集中：在梁的尖端和下表面边缘电场强度最大（边缘效应），pull-in 电压对梁宽度方向的边缘场敏感"
+    ],
+    "validation_metrics": [
+      "静电场收敛性验证：加密间隙网格后 pull-in 电压变化 < 2%",
+      "解析解对比：平行板近似 V_pi = sqrt(8*k*g^3/(27*epsilon*A)) 与仿真值偏差 < 20%（由于边缘场和分布质量效应，仿真值通常低于解析值）",
+      "文献对比：同尺寸多晶硅悬臂梁 pull-in 电压在 35-45V 范围内",
+      "网格收敛性：连续两次网格细化后 pull-in 电压变化 < 1%"
+    ],
+    "common_failure_modes": [
+      "求解器在低电压（< 10V）就不收敛：通常是网格质量差或 ALE 配置错误（如 Prescribed Mesh Displacement 使用了错误的变量名）→ 检查 ALE 的 Prescribed Mesh Displacement 中是否写为 solid.u/solid.v/solid.w",
+      "求解器在某个中间电压发散：该电压即为 pull-in 电压，是预期行为，并非模型错误→ 记录该电压值并检查是否在预期的 pull-in 范围内",
+      "位移方向错误（悬臂梁向上弯曲而非向下）：ElectricPotential 和 Ground 的反向导致静电力方向相反→ 交换 ElectricPotential 和 Ground 的边界选择",
+      "零位移或极小位移结果：EMF 耦合未添加或 Fixed Constraint 未正确施加→ 确认 Multiphysics 节点中有 Electromechanical Forces，Solid Mechanics 中有 Fixed Constraint",
+      "ALE 网格严重畸变导致负 Jacobian：Hyperelastic 平滑参数不够或边界约束过严→ 切换为 Hyperelastic 平滑，检查空气域侧边界仅法向约束，启用 Automatic Remeshing",
+      "Continuation 扫描中电压倒数第二步就发散：Continuation 设置中初始步长过大→ 降低 Fully Coupled 初始阻尼至 0.01，增加最大迭代次数至 50"
+    ]
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "RF MEMS 开关（静电驱动电容式/欧姆接触式开关）",
+      "静电微镜（静电驱动扭转/活塞式微镜阵列）",
+      "CMUT（电容式微机械超声换能器）",
+      "静电驱动谐振器（频率调谐）",
+      "MEMS 加速度计（差分电容检测式）"
+    ],
+    "similar_cases": [
+      "capacitive_switch_rf_mems_002",
+      "electrostatic_micromirror_003",
+      "cmut_ultrasound_transducer_004",
+      "electrostatic_comb_drive_005"
+    ],
+    "domain_extension_notes": "电静力-结构-动网格三场全耦合方法论可推广至：(1) 任何涉及电场驱动可变形结构的 MEMS 问题；(2) 存在窄间隙和移动边界的电场分析（如电润湿、介电泳）；(3) 需要分岔点追踪的领域（如微桥屈曲分析、压力传感器 snap-through）"
+  }
+}

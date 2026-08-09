@@ -1,0 +1,504 @@
+{
+  "case_id": "induction_heating_001",
+  "source": {
+    "application_library_path": "ACDC_Module/Electromagnetic_Heating/inductive_heating",
+    "pdf_document": "knowledge_base/refs/inductive_heating.pdf",
+    "reference": "COMSOL Application Library > AC/DC Module > Electromagnetic Heating > Inductive Heating of a Copper Cylinder. 官方模型库案例 'inductive_heating'。也见于 COMSOL Conference 教程文档。"
+  },
+  "scene_tags": {
+    "physics_domain": "electromagnetics",
+    "sub_domain": "induction_heating",
+    "coupling": "全耦合（电磁感应-热）",
+    "geometry_type": "2D_axisymmetric_multi_domain",
+    "dimension": "2D_axisymmetric",
+    "study_type": "frequency_transient",
+    "application": "induction_heating_design"
+  },
+  "expert_judgments": [
+    {
+      "factor": "coil_excitation_single_turn",
+      "judgment": "在感应加热问题中，线圈激励应使用 Single-Turn Coil Domain 特征，而非 Multi-Turn Coil Domain。Single-Turn Coil 适用于几何中实际建模了单匝实心导体截面的情况——电流密度在截面上均匀分布，总电流由 I_coil 参数控制（该案例 I_coil = I0 = 2 kA）。Multi-Turn Coil 则用于未显式建模线圈几何（用均匀电流密度或 Homogenized 模型）的多匝线圈。区分两者的核心判据：几何中是否显式绘制了线圈截面——如果截面几何存在且为单匝，选择 Single-Turn Coil 可避免不必要的均匀化假设，更精确地捕捉导体内的涡流分布。该案例的线圈截面在几何中显式构建（Circle 1，半径 10 mm，Domain 3），因此使用 Single-Turn Coil Domain。",
+      "evidence_original": "COMSOL 教程：'Right-click Induction Heating and choose the domain setting Magnetic Fields > Single-Turn Coil Domain.' 线圈参数：Domain 3, I_coil = I0 (2 kA)。",
+      "evidence_inferred": "Single-Turn Coil Domain 是 COMSOL 中在 Ampère's Law 方程中添加离散线圈激励项的标准方式。对于多匝线圈或线圈几何未被显式建模的情况，应使用 Multi-Turn Coil Domain。该案例中线圈的导体截面（含冷却水道）被显式建模，因此 Single-Turn 更精确。",
+      "implication": "physics_feature: Single-Turn Coil Domain (mf interface, 或 ih 下的 Magnetic Fields 子节点); coil_current = I0 (参数化); 线圈截面域 (Domain 3) 被选择",
+      "confidence": "high",
+      "applicability_condition": "线圈几何被显式建模（在几何序列中绘制了线圈截面），且线圈为单匝",
+      "not_applicable_when": [
+        "多匝线圈或线圈几何未被显式建模（使用 Multi-Turn Coil Domain）",
+        "线圈使用均匀电流密度替代（如 Homogenized Multi-Turn）",
+        "线圈激励为电压源而非电流源"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "多匝线圈（如螺线管）",
+          "suggestion": "使用 Multi-Turn Coil Domain 特征并设置 N (匝数) 和 I_coil 参数，或使用 Homogenized Multi-Turn 模型降低网格要求"
+        },
+        {
+          "scenario": "线圈为电压驱动",
+          "suggestion": "在 Single-Turn/Multi-Turn Coil Domain 中切换 excitation type 为 'Voltage' 或 'Power'"
+        },
+        {
+          "scenario": "线圈具有复杂截面形状",
+          "suggestion": "仍然使用 Single-Turn Coil Domain，但需要较细网格分辨截面上的电流密度分布"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "excitation_selection"
+    },
+    {
+      "factor": "magnetic_insulation_exterior_default",
+      "judgment": "感应加热的磁场求解中，外部边界应保持 Magnetic Insulation（n x A = 0）的默认设置。这是 Magnetic Fields 接口的默认边界条件——意味着磁力线在边界外消失，边界处磁场与表面平行。该条件为齐次 Dirichlet 条件（或更准确地说，强制切向磁矢势为零），适用于人工截断边界的开域电磁问题。其成立的前提是求解域足够大，使得截断边界处的磁场强度已衰减到可忽略的水平。该案例中 FR4 包裹域（半径 200 mm）远大于线圈-铜柱的特征尺寸（~50 mm），满足该条件。如果求解域不够大，Magnetic Insulation 会在边界处人为压缩磁力线，导致计算出的感应电流和温升偏高。",
+      "evidence_original": "COMSOL Magnetic Fields 接口默认边界条件为 Magnetic Insulation。该案例未显式添加 Magnetic Insulation 特征节点——这意味着依赖默认设置。FR4 域半径 200 mm vs 线圈-铜柱区域 ~50 mm。",
+      "evidence_inferred": "Magnetic Insulation 是磁场 Neumann 条件（n x A = 0）的工程近似。在域足够大时，边界附近的磁场确实近乎为零，此条件准确。该案例中 FR4 域尺寸比约为 4:1（200/50），可认为满足。工程经验表明，当截断域尺寸为特征尺寸的 3-5 倍时，Magnetic Insulation 引入的误差通常在 1% 以下。",
+      "implication": "保持默认的 Magnetic Insulation 即可；无需显式添加但建议在文档中注明。如需更精确的开域模拟，应使用 Infinite Element Domain 或 Scattering Boundary Condition。",
+      "confidence": "high",
+      "applicability_condition": "外部截断域尺寸 ≥ 3 倍特征尺寸（该案例中特征尺寸为线圈-铜柱的最大半径范围约 50 mm）",
+      "not_applicable_when": [
+        "截断域尺寸 < 3 倍特征尺寸（需 Infinite Element Domains 或 PML）",
+        "严格开域问题（如天线辐射，需使用 Scattering Boundary Condition）",
+        "存在外部磁源未被包裹在域内"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "截断域不够大",
+          "suggestion": "在外部边界添加 Infinite Element Domain（缩放的坐标拉伸层），或扩大外部空气/FR4 域尺寸至 5 倍以上"
+        },
+        {
+          "scenario": "需要极精确的开域磁场",
+          "suggestion": "使用 Perfectly Matched Layer (PML) 或 Scattering Boundary Condition"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_default_handling"
+    },
+    {
+      "factor": "temperature_boundary_fixed_value",
+      "judgment": "FR4 外部边界的固定温度条件（Temperature 边界，T0 = 293 K）应用于 Boundaries 2, 7, 9——对应 FR4 圆柱的外底面、外侧面和外顶面。该设置的物理假设是：这些边界与恒温环境直接接触（环境空气或实验室台面），且接触热阻足够低，使得边界温度恒定为环境温度。在验证这一假设时需检查两点：① FR4 层厚度在边界处的热阻是否足够大，使得内部热源不显著扰动边界温度；② 实际实验环境中是否存在会导致边界温度升高的隔热条件（如 FR4 被包裹在保温材料中）。该案例中 FR4 外侧边距最近的热源（铜柱）超过 0.17 m，且 FR4 导热率低（约 0.3 W/(m·K)），因此固定温度假设合理。",
+      "evidence_original": "COMSOL 教程：'Right-click Induction Heating and choose the boundary condition Heat Transfer > Temperature. Select Boundaries 2, 7, and 9 only. In the T0 edit field, type T0 (293 K).'",
+      "evidence_inferred": "固定温度边界是传热学中的 Dirichlet 条件（T = T0）。该假设成立需要两个条件满足至少其一：① 边界距离热源足够远，热传导到边界时温升已可忽略；② 边界处存在强对流（如强制风冷或水冷），使边界温度被外部条件锁定。在该案例中，条件① 起作用——FR4 提供了充足的热阻。注意该条件并不能确保模型在长时间瞬态（10 h）中的准确性：如果瞬态过程足够长，热前锋会逐步推进到边界，最终使固定温度假设失效。该案例 10 h 后的温度场显示 FR4 外边界温度仍接近 T0，说明假设在时间窗口内成立。",
+      "implication": "boundary_type: Temperature; T0 = 293 K; selection = Boundaries 2, 7, 9 (FR4 外边界)；是一种 Dirichlet 热边界条件，在瞬态研究的整个时间窗口内保持固定",
+      "confidence": "high",
+      "applicability_condition": "边界距热源足够远且/或边界处存在强对流换热；瞬态时长足够短使得热前锋未到达边界",
+      "not_applicable_when": [
+        "模型域较小，热源距边界较近（< 2 倍热穿透深度）",
+        "瞬态计算时长超过热前锋到达边界的时间",
+        "边界外部为真空或静态空气（无强制对流散热的自然环境）",
+        "边界本身为绝热或近绝热条件（如包裹保温材料）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "边界距热源较近或瞬态时长超出限制",
+          "suggestion": "改用 Thermal Insulation (n·q = 0) 和扩展域相结合的方案，或使用 Convective Heat Flux 边界配合合理的换热系数 h"
+        },
+        {
+          "scenario": "边界暴露于外部环境气流",
+          "suggestion": "使用 Convective Heat Flux 边界条件，设置 h ≈ 5-15 W/(m²·K) 替代固定温度，更真实地反映自然对流散热"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "heat_transfer_boundary_assumption"
+    },
+    {
+      "factor": "cooling_channel_lumped_approach",
+      "judgment": "线圈的空心水冷采用集总参数模型（Lumped Parameter Model），而非求解 CFD 中的湍流共轭传热。该模型由两个关键设置构成：① 冷却水域（Domain 4）的导热系数设为极高值 k = 1000 W/(m·K)（水的实际 k ~ 0.6 W/(m·K)），用以模拟湍流的垂向混合效应——湍流使水浴内温度在径向和轴向上快速均匀化，等价于极高导热性；② 添加域热源 Q = Mt·Cp·(Tin - T)/(2·π·r·Ac)，该热源项物理含义为冷却水沿轴向流动时带走的热量——M_t 为质量流量，Cp 为水的比热容，Tin 为入口水温，分母 2·π·r·Ac 是单位体积的几何系数。该简化模型的核心假设：水流为充分发展的湍流（高 Re 数），混合充分，水温沿径向均匀，热量随流动方向被带走。此技巧在工程传热问题中被广泛使用，但需要注意：它无法预测冷却水道内的局部温度梯度或热点，也无法精确刻画入口段效应。",
+      "evidence_original": "COMSOL 教程：'Use an induction heating model with high thermal conductivity to mimic the efficient heat transport in turbulent flow.' Induction Heating Model 3: k = 1e3 W/(m·K); Heat Source Q = Mt*ih.Cp*(Tin-T)/(2*pi*r*Ac)。",
+      "evidence_inferred": "该模型是一种 'heat sink' 等效——将流动带走的热量直接映射为分布式热沉。高 k 项模拟湍流混合（温度均匀化），热沉项模拟轴向温度上升（水从入口到出口逐渐升温）。这是一个智能的工程简化：若用完整 CFD 求解湍流共轭传热，网格量和计算时间会至少增加 10-100 倍。但使用时需注意参数的一致性：Mt（质量流量）、Cp、Tin、Ac 需根据实际冷却条件标定。该模型忽略了入口段热发展和速度发展效应，以及可能的局部沸腾。",
+      "implication": "对于线圈水冷问题，使用高 k + 热沉项的集总模型替代完整 CFD，可大幅降低计算开销。需确保 Induction Heating Model 3 中 k 设为 1e3，Heat Source 的表达式正确使用参数。该模型本质是一种 'thermally thin' 简化，仅适用于充分发展湍流的集总分析。",
+      "confidence": "high",
+      "applicability_condition": "冷却通道内的流动为充分发展的湍流（Re > 4000），且重点关注线圈的整体温度而非局部热点",
+      "not_applicable_when": [
+        "层流或过渡流（Re < 4000）——高 k 近似不成立",
+        "需要精确的水道内温度分布或入口段效应",
+        "冷却液可能发生相变（沸腾或空化）",
+        "需要精确的冷却通道对流换热系数以供后续设计优化"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "层流或过渡流",
+          "suggestion": "使用完整的 CFD 共轭传热求解（耦合 Heat Transfer in Fluids + Laminar Flow / k-ε 湍流模型）"
+        },
+        {
+          "scenario": "需要入口段效应和局部温度",
+          "suggestion": "使用 COMSOL 的 'Heat Transfer in Fluids' + 'Turbulent Flow, k-ε' 接口完整模拟冷却水流道，但需增加计算资源投入"
+        },
+        {
+          "scenario": "简化但保留轴向温差",
+          "suggestion": "保持集总模型但增加参数化扫描：扫描 Mt（质量流量）和 Tin（入口水温）以评估冷却系统设计边界"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "heat_transfer_simplification"
+    },
+    {
+      "factor": "linearized_resistivity_temperature_coupling",
+      "judgment": "铜的电导率必须使用 Linearized resistivity 模型（σ = 1 / [ρ₀·(1 + α·(T - T₀))]）以捕捉温度反馈对感应加热的影响。这是电磁-热双向耦合的核心——铜的电阻率 ρ₀ = 1.754e-8 Ω·m（293 K 参考值），温度系数 α = 0.0039 K⁻¹。在 293 K → 346 K 的温升范围内（ΔT ≈ 53 K），电阻率变化约 20.7%（53 × 0.0039 ≈ 0.207），即电导率降低约 17%。这意味着：随着加热进行，趋肤深度略增（δ = √(2/ωμσ)），涡流分布略有变化，焦耳热 Q = (1/2σ)|J|² 也随之改变。该案例使用单次完全耦合求解，无需手动迭代。在 Induction Heating Model 1（Domain 2，铜柱域）中指定 Linearized resistivity 参数，而在 FR4（Domain 1）中使用恒定的材料电导率——因为 FR4 的导电性极差（绝缘体），其 σ 的温度依赖性对加热几无影响。",
+      "evidence_original": "COMSOL 教程：'In the Induction Heating Model settings, from the σ list, choose Linearized resistivity. From the Tref list, choose User defined. In the associated edit field, type T0. From the α list, choose User defined. In the associated edit field, type alpha. From the ρ0 list, choose User defined. In the associated edit field, type r0.' 参数值：ρ₀=1.754e-8, T₀=293, α=0.0039。",
+      "evidence_inferred": "Linearized resistivity 是 COMSOL 中内建的温度相关电导率模型，在线性化区间（远低于熔点）内精度足够。铜的熔点为 1357 K，该案例最高 346 K 远低于此，因此线性化模型适用。如果温度跨度更大（如 > 500 K），应使用更精确的插值模型（如多项式或来自材料库的完整 ρ(T) 曲线）。在 Induction Heating Model 中指定 σ 模型而非在材料节点中指定，是因为 Induction Heating 的 Ampère's Law 方程需要在频域中指定等效电导率——这与 Material 节点的静态电导率是独立的设置路径。",
+      "implication": "在 Induction Heating Model 1 中：σ 模型 = Linearized resistivity; Tref = T0 (user defined); α = alpha (0.0039 1/K); ρ₀ = r0 (1.754e-8 Ω·m)。Domain 2（铜柱域）需设置此温度相关模型，Domain 1（FR4）可使用 Induction Heating Model 2 保留默认恒定电导率。",
+      "confidence": "high",
+      "applicability_condition": "导体材料在其线性电阻温度系数区间内工作（铜为 293 K 至 ~500 K），温升导致电阻率变化超过 5%",
+      "not_applicable_when": [
+        "温升极小（< 5 K），电导率变化 < 2% ——可忽略温度依赖，使用恒定 σ",
+        "温度接近或超过材料相变点/熔点",
+        "导体材料具有非线性的 ρ(T) 特性（如半导体材料）——需使用插值或用户定义的 σ(T) 表达式",
+        "单向耦合（先求解电磁场得到热源分布，再单独求解传热）——此时不需要 Linearized resistivity 模型"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "大温升（如铜从室温加热到 800 K）",
+          "suggestion": "使用从材料库或文献中获取的铜的完整 ρ(T) 插值表，而非线性化近似"
+        },
+        {
+          "scenario": "温升极小、计算资源优先",
+          "suggestion": "使用恒定的 σ（取消 Linearized resistivity），先求解频域电磁场得到 Q，再作为固定热源求解瞬态传热（单向解耦）"
+        },
+        {
+          "scenario": "材料为非铜（如钢、铝）",
+          "suggestion": "使用对应材料的 ρ₀、α 和适用温度范围。钢材的 α 约为 0.005-0.006 K⁻¹，且可能涉及磁性相变（Curie 点），需额外考虑 μ(T) 变化"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "material_temperature_coupling"
+    },
+    {
+      "factor": "frequency_transient_study_type",
+      "judgment": "感应加热必须使用 Frequency-Transient 研究类型——电磁场在频域（频率域）求解，传热在时域求解。选择依据：电磁场的时间尺度（τ_em ≈ 1/f = 2 ms 在 500 Hz）远小于热时间尺度（τ_th ≈ 10 h），因此电磁场在每个瞬态时间步可视为准静态频域问题。Frequency-Transient 研究在每步瞬态求解时自动调用频域求解器计算当前温度下的磁场和感应热源分布，然后使用该热源推进瞬态温度步。这种分层求解策略的数值效率远高于使用完全时域方法（EM 波的时域步长需为 ~0.1 μs 量级）。频率选择方面，该案例使用 500 Hz——低于 PRD 描述的 ~10 kHz，因为低频时趋肤深度更大，可在铜柱中产生更均匀的加热，适用于演示目的。实际工业感应加热频率选择取决于工件尺寸和所需加热深度。",
+      "evidence_original": "COMSOL 教程：'Study > Preset Studies > Frequency-Transient.' 频率设置：500 Hz。时间设置：range(0, 600, 36000) s（0 至 10 h，步长 600 s）。",
+      "evidence_inferred": "Frequency-Transient 是感应加热问题的标准研究类型。在 COMSOL 的实现中，频域求解器在每个时间步（或用户指定的重频求解间隔）计算 mf 接口的稳态谐波解，得到 Q = (1/2)σ|E|² 作为热源传递给 ht 接口。精度控制要点：① 频率求解的重频间隔——默认每个时间步都求解，对于材料特性变化缓慢的情况，可以每 N 步重求解一次以加速；② 频域求解的 tolerance 应与瞬态求解器协调，避免电磁场收敛不足导致热源振荡。该案例的 600 s 步长选择合理——在 10 h 总时长和 ΔT ≈ 53 K 的条件下，温度变化速率约为 5.3 K/h ≈ 0.0015 K/s，600 s 步长对应约 0.9 K/步的分辨率。",
+      "implication": "study_type = Frequency-Transient; frequency = 500 Hz; time_range: 0 to 36000 s, step 600 s。如需加速，可控制频域重求解间隔（'Frequency' sweep vs 'Time' sweep 的设置）。",
+      "confidence": "high",
+      "applicability_condition": "任何电磁-热耦合问题中电磁时间常数 << 热时间常数（通常 f > 10 Hz 即满足）",
+      "not_applicable_when": [
+        "准静态电磁场不适用（如高频 > 1 GHz 的 RF 加热，需全波求解）",
+        "瞬态电磁效应起主导作用（如雷击、脉冲功率）",
+        "仅需稳态温度（此时用 Stationary 研究 + 频域电磁求解即可）",
+        "热时间常数小于电磁周期（极端的微纳尺度加热场景）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "仅需最终稳态温度",
+          "suggestion": "使用 Stationary 研究类型（含频域电磁求解），收敛更快但无法捕捉瞬态温升过程"
+        },
+        {
+          "scenario": "电磁场频率极高（RF 微波加热）",
+          "suggestion": "使用 Electromagnetic Waves 接口（全波 Maxwell 方程）+ Frequency-Transient，需注意网格分辨率（每波长至少 5-10 个单元）"
+        },
+        {
+          "scenario": "需要加速大批量参数扫描",
+          "suggestion": "设置频域重求解间隔（例如每 10 个时间步重求解一次电磁场），在材料属性变化缓慢时大幅减少计算量"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "study_type_selection"
+    },
+    {
+      "factor": "axial_symmetry_reduction",
+      "judgment": "该问题采用 2D 轴对称（2D Axisymmetric）而非完整 3D 建模。核心判据：几何、激励、边界条件均具有旋转对称性——铜柱为共轴圆柱体，线圈为共轴圆环，FR4 包裹体为共轴圆柱壳，线圈电流为方位角方向（仅 r-z 平面外分量），因此磁场和温度场在方位角方向无变化。使用 2D 轴对称后，只需在 r-z 平面内划分网格，自由度数从完整 3D 的数十万降低到数千，计算时间从小时级降低到分钟级。在轴对称条件下：① r=0 处自动施加 Axial Symmetry 边界条件；② 线圈中的电流仅存在方位角分量（φ 方向）；③ 磁场分量在 r-z 平面内为 Hr 和 Hz，仅 φ 方向的涡流被激发。学习者需要特别注意：当线圈或工件非轴对称（如螺旋线圈或偏轴工件），或存在外部非对称磁场时，2D 轴对称不适用。",
+      "evidence_original": "COMSOL 教程第一步：'Model Wizard > 2D axisymmetric button.' 几何均在 r-z 平面定义。",
+      "evidence_inferred": "轴对称是 COMSOL 中最重要的维度缩减策略之一。该案例的完美轴对称性是教科书式的——从工件（铜柱）、激励（线圈环）到环境（FR4 包裹体）均旋转对称。当几何完全轴对称且激励为对称时，2D 轴对称是无损简化。注意在 Induction Heating 接口中，轴向对称轴 (r=0) 会自动处理：磁场满足 Axial Symmetry，热场满足 Thermal Insulation（n·q = 0 在 r=0 处）。",
+      "implication": "geometry = 2D Axisymmetric; 自动在 r=0 处应用 Axial Symmetry 和 Thermal Insulation。这是完全精确的几何简化，不损失物理保真度。",
+      "confidence": "high",
+      "applicability_condition": "几何体具有旋转对称性（绕 z 轴旋转任一角度自身重合），且激励为非偏轴的方位角对称分布",
+      "not_applicable_when": [
+        "线圈为螺旋形（需 3D 或 2D 轴对称的变体——使用 Multi-Turn Coil Domain 加上 'Coil Geometry Analysis'）",
+        "工件存在非对称特征（孔、凹槽、非轴对称形状）",
+        "存在非对称外部磁场或多个非共轴线圈",
+        "冷却水道为单侧入口/出口（破坏轴向对称性）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "对称但线圈为螺旋形",
+          "suggestion": "仍然使用 2D 轴对称，但使用 Multi-Turn Coil Domain 并利用 Coil Geometry Analysis 将螺旋线圈近似为多个轴对称环"
+        },
+        {
+          "scenario": "几何完全非对称",
+          "suggestion": "必须使用完整 3D 几何，可利用对称平面（如 XY、YZ、ZX）进行半模型或 1/4 模型缩减"
+        },
+        {
+          "scenario": "偏轴工件但轴对称性可近似",
+          "suggestion": "对偏轴量远小于特征尺寸的情况，可先尝试 2D 轴对称近似并与 3D 结果对比验证"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "geometry_simplification"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ih",
+        "comsol_interface": "InductionHeating",
+        "domain": "electromagnetics_thermal",
+        "equation_form": "Frequency-Transient",
+        "description": "Induction Heating 接口，包含 Magnetic Fields (mf) 和 Heat Transfer in Solids (ht) 两个子接口及 Multiphysics 耦合",
+        "boundary_conditions": [
+          {
+            "feature_name": "SingleTurnCoilDomain",
+            "parameters": {
+              "I_coil": {
+                "value": "I0",
+                "description": "线圈总电流",
+                "unit": "A",
+                "default": "2e3"
+              },
+              "coil_type": "circular"
+            },
+            "selection": "Domain 3 (线圈导体截面)",
+            "domain_type": "domain",
+            "physics_sub_interface": "Magnetic Fields",
+            "notes": "在 Ampère's Law 中添加线圈电流项 J_coil = I_coil / A_coil * e_phi。线圈电流为方位角方向。"
+          },
+          {
+            "feature_name": "Temperature",
+            "parameters": {
+              "T0": {
+                "value": "T0",
+                "description": "固定温度值",
+                "unit": "K",
+                "default": "293"
+              }
+            },
+            "selection": "Boundaries 2, 7, 9 (FR4 外底面、外侧面、外顶面)",
+            "domain_type": "boundary",
+            "physics_sub_interface": "Heat Transfer",
+            "notes": "Dirichlet 边界条件 T = T0。假设 FR4 外边界始终保持环境温度。"
+          },
+          {
+            "feature_name": "HeatSource",
+            "parameters": {
+              "Q": {
+                "value": "Mt*ih.Cp*(Tin-T)/(2*pi*r*Ac)",
+                "description": "冷却水的体热沉",
+                "unit": "W/m^3"
+              }
+            },
+            "selection": "Domain 4 (冷却水道)",
+            "domain_type": "domain",
+            "physics_sub_interface": "Heat Transfer",
+            "notes": "集总参数模型：模拟冷却水沿流动方向带走的热量。Mt = 1 kg/min, Tin = 10 degC, Ac = pi*Rc^2。分母 2*pi*r*Ac 为体积归一化系数。"
+          },
+          {
+            "feature_name": "AxialSymmetry",
+            "parameters": {},
+            "selection": "Boundary 1 (r=0 轴)",
+            "domain_type": "boundary",
+            "physics_sub_interface": "Magnetic Fields & Heat Transfer",
+            "notes": "轴对称条件：磁场自动满足 Axial Symmetry；热场等效为 Thermal Insulation (n·q = 0)。COMSOL 在 2D 轴对称中自动应用。"
+          },
+          {
+            "feature_name": "MagneticInsulation",
+            "parameters": {},
+            "selection": "所有外部边界（未显式设置其他磁边界条件的边界）",
+            "domain_type": "boundary",
+            "physics_sub_interface": "Magnetic Fields",
+            "is_default": true,
+            "notes": "n × A = 0。Magnetic Fields 接口的默认边界条件。适用条件：截断域足够大。"
+          },
+          {
+            "feature_name": "ThermalInsulation",
+            "parameters": {},
+            "selection": "所有非 Temperature、非 Heat Source 域的外部边界",
+            "domain_type": "boundary",
+            "physics_sub_interface": "Heat Transfer",
+            "is_default": true,
+            "notes": "n·q = 0。Heat Transfer in Solids 接口的默认边界条件。对称轴和对称面自动满足。"
+          }
+        ],
+        "induction_heating_models": [
+          {
+            "feature_name": "InductionHeatingModel1",
+            "selection": "Domain 2 (铜柱)",
+            "conductivity_model": "LinearizedResistivity",
+            "parameters": {
+              "rho0": {"value": "r0", "unit": "ohm*m", "default": "1.754e-8"},
+              "Tref": {"value": "T0", "unit": "K", "default": "293"},
+              "alpha": {"value": "alpha", "unit": "1/K", "default": "0.0039"}
+            },
+            "notes": "铜柱的 Linearized resistivity 模型，温度相关电导率驱动双向耦合"
+          },
+          {
+            "feature_name": "InductionHeatingModel2",
+            "selection": "Domain 1 (FR4)",
+            "conductivity_model": "MaterialBased (constant)",
+            "parameters": {},
+            "notes": "FR4 为绝缘体，电导率取自材料库的恒定值，无温度依赖性"
+          },
+          {
+            "feature_name": "InductionHeatingModel3",
+            "selection": "Domain 4 (冷却水)",
+            "conductivity_model": "MaterialBased (constant)",
+            "heat_conduction_model": {
+              "thermal_conductivity": {"value": 1000, "unit": "W/(m*K)", "user_defined": true}
+            },
+            "notes": "冷却水的有效导热系数设为极高值 k=1000 W/(m·K) 以模拟湍流混合。电导率为水的实际值（极低），对电磁场无显著影响。"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "tag": "em_heat",
+        "comsol_interface": "ElectromagneticHeating",
+        "multiphysics_node": "Induction Heating (ih 接口内建耦合)",
+        "source_interface": "mf (Magnetic Fields)",
+        "target_interface": "ht (Heat Transfer in Solids)",
+        "coupling_type": "bidirectional",
+        "parameters": {
+          "heat_source_term": "Q = (1/2) * sigma_eff * |E|^2 = (1/2) * Re(J·E*)",
+          "feedback_mechanism": "sigma(T) via LinearizedResistivity model (IH Model 1)"
+        },
+        "notes": "Induction Heating 接口的内建耦合。在每步瞬态求解中：① 频域求解 mf 得到 E 和 J 的谐波解；② 计算时均焦耳热 Q_avg = (1/2)σ|E|²；③ 将 Q_avg 作为热源传递给 ht 接口；④ ht 求解后更新 T → 更新 σ(T) → 下一时间步重新求解 mf。该耦合是自动的——无需手动搭建 Multiphysics 节点。"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "frequency_transient",
+      "frequency": {
+        "value": 500,
+        "unit": "Hz",
+        "notes": "电磁场求解频率。低频时趋肤深度较大，铜柱内电流分布更均匀。实际应用中频率选择取决于工件尺寸和所需加热深度。"
+      },
+      "time_dependent": {
+        "range": "0:600:36000",
+        "unit": "s",
+        "total_time": "36000 (10 hours)",
+        "time_step": 600,
+        "notes": "600 s (10 min) 步长在 ΔT ≈ 53 K / 10 h ≈ 0.0015 K/s 的加热速率下提供每步约 0.9 K 的温度分辨率。"
+      },
+      "solver": {
+        "type": "Fully Coupled (自动)",
+        "notes": "Frequency-Transient 研究自动在每时间步调用频域求解器（mf）+ 时域求解器（ht）的完全耦合方案。支持 Segregated 替代。"
+      },
+      "tolerance": 0.01,
+      "max_iterations": 50
+    }
+  },
+  "key_parameters": {
+    "geometry": {
+      "description": "2D 轴对称多域几何（铜柱 + 线圈 + FR4 + 冷却水道）",
+      "system": "r-z 平面（轴对称）",
+      "parameters": {
+        "r_fr4": {"value": 0.2, "unit": "m", "description": "FR4 包裹体半径"},
+        "z_fr4": {"value": 0.5, "unit": "m", "description": "FR4 包裹体高度"},
+        "r_copper_cylinder": {"value": 0.03, "unit": "m", "description": "铜柱半径"},
+        "h_copper_cylinder": {"value": 0.1, "unit": "m", "description": "铜柱高度"},
+        "z_copper_offset": {"value": -0.05, "unit": "m", "description": "铜柱底部的 z 坐标偏移"},
+        "r_coil_center": {"value": 0.05, "unit": "m", "description": "线圈中心与对称轴的距离"},
+        "r_coil_conductor": {"value": 0.01, "unit": "m", "description": "线圈导体截面半径"},
+        "Rc": {"value": 5, "unit": "mm", "description": "冷却水道半径（线圈内部空心）"}
+      }
+    },
+    "material": {
+      "copper_cylinder": {
+        "name": "Copper (AC/DC 材料库)",
+        "resistivity_at_T0": {"value": 1.754e-8, "unit": "ohm*m", "parameter": "r0"},
+        "temperature_coefficient": {"value": 0.0039, "unit": "1/K", "parameter": "alpha"},
+        "reference_temperature": {"value": 293, "unit": "K", "parameter": "T0"},
+        "density": {"value": 8960, "unit": "kg/m^3"},
+        "heat_capacity": {"value": 385, "unit": "J/(kg*K)"},
+        "thermal_conductivity": {"value": 400, "unit": "W/(m*K)"},
+        "relative_permittivity": {"value": 1, "unit": "1"},
+        "relative_permeability": {"value": 1, "unit": "1"}
+      },
+      "fr4": {
+        "name": "FR4 (Built-In 材料库)",
+        "electrical_conductivity": {"value": 0, "unit": "S/m", "notes": "绝缘体"},
+        "thermal_conductivity": {"value": 0.3, "unit": "W/(m*K)"},
+        "notes": "提供机械支撑和电绝缘，同时作为磁场求解的截断域"
+      },
+      "water": {
+        "name": "Water, liquid (Built-In 材料库)",
+        "effective_thermal_conductivity": {"value": 1000, "unit": "W/(m*K)", "notes": "人为提高以模拟湍流混合"},
+        "density": {"value": 1000, "unit": "kg/m^3"},
+        "heat_capacity": {"value": 4186, "unit": "J/(kg*K)"},
+        "relative_permittivity": {"value": 80, "unit": "1", "notes": "手动添加"},
+        "relative_permeability": {"value": 1, "unit": "1", "notes": "手动添加"},
+        "notes": "水的电磁属性（epsilon_r, mu_r）在材料库中缺失，需手动添加"
+      }
+    },
+    "electrical_excitation": {
+      "coil_current": {"value": 2000, "unit": "A", "parameter": "I0", "notes": "线圈电流幅值"},
+      "frequency": {"value": 500, "unit": "Hz", "notes": "对比：PRD 描述为 ~10 kHz，实际案例使用 500 Hz"},
+      "excitation_type": "Single-Turn Coil Domain (current driven)"
+    },
+    "thermal_boundary": {
+      "ambient_temperature": {"value": 293, "unit": "K", "parameter": "T0"},
+      "cooling_water_inlet_temperature": {"value": 10, "unit": "degC", "parameter": "Tin"},
+      "cooling_mass_flow_rate": {"value": 1, "unit": "kg/min", "parameter": "Mt"},
+      "cooling_channel_radius": {"value": 5, "unit": "mm", "parameter": "Rc"}
+    },
+    "reference_values": {
+      "resistivity_temperature_coefficient_note": "铜的 α = 0.0039 K⁻¹ 为标准工程值，适用于 293-500 K 范围",
+      "skin_depth": {
+        "at_500Hz": {"value": 2.94, "unit": "mm", "formula": "δ = sqrt(2 / (ω * μ0 * σ))"},
+        "notes": "500 Hz 时，铜的趋肤深度约为 2.94 mm。铜柱半径 30 mm >> 趋肤深度，涡流主要集中在铜柱表面层"
+      },
+      "thermal_penetration_depth": {
+        "at_10h": {"value": 0.12, "unit": "m", "formula": "d_th ~ sqrt(4 * α_th * t), α_th = k/(ρ*Cp)"},
+        "notes": "10 h 的热穿透深度约 0.12 m，远小于 FR4 半径 0.2 m，因此 FR4 外边界固定温度的假设合理"
+      }
+    }
+  },
+  "results_summary": {
+    "primary_observables": [
+      "T_cylinder_avg: 铜柱体平均温度 (K) —— 从 293 K 升至 346 K (ΔT ≈ 53 K)",
+      "T_cylinder_center: 铜柱中心温度 (K) —— 用于监测均匀性",
+      "T_cooling_channel: 冷却水道温度 (K) —— 评估冷却效果",
+      "Q_induction_total: 总感应热功率 (W) —— 能量平衡验证",
+      "J_phi: 铜柱内的方位角感生涡流密度 (A/m^2) —— 验证趋肤效应"
+    ],
+    "expected_trends": [
+      "铜柱温度从初始 293 K 开始，在感应加热下逐步上升，约 10 h 后达到 346 K 准稳态（加热与散热平衡）",
+      "涡流密度在铜柱表面最高（趋肤效应），随径向向中心指数衰减",
+      "温度在铜柱内部分布较不均匀——中心较低、表面较高（涡流加热集中在表面）",
+      "线圈冷却水温度从入口到出口逐步上升，带走线圈自身产生的焦耳热",
+      "随温度上升，铜电阻率增大 → 趋肤深度略增 → 涡流分布缓慢变化（温反馈的体现）"
+    ],
+    "validation_criteria": {
+      "final_temperature": "10 h 后铜柱平均温度 ≈ 346 K（±2 K）",
+      "energy_balance": "总输入电功率 ≈ 感应加热功率 ≈ 冷却水带走的热量 + FR4 导热散热量",
+      "skin_effect_check": "铜柱表面的涡流密度分布应遵循 δ ≈ 2.94 mm（500 Hz）的指数衰减规律",
+      "mesh_independence": "温度场变化 < 1 K 在趋肤层网格加密后"
+    },
+    "typical_results": {
+      "t=0s": "铜柱温度 = T0 = 293 K（均匀初始温度）",
+      "t=36000s (10h)": "铜柱平均温度 ≈ 346 K（ΔT ≈ 53 K），中心温度略低于表面",
+      "cooling_channel": "冷却水道水温从入口的 10 degC 沿径向/z-轴向逐渐升高",
+      "note": "该案例为 500 Hz 工况。若频率升高至 ~10 kHz，趋肤深度将减小至 ~0.66 mm，涡流更集中在表面，相同电流下加热速率和最终温度会不同"
+    }
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "induction_heating_steel: 钢材感应淬火—需添加非线性磁导率 μ(H) 和相变潜热",
+      "induction_cooking: 电磁炉感应加热—平板几何替代圆柱，频率通常 20-50 kHz",
+      "induction_billet: 钢坯感应透热—大尺寸工件、更高功率、需考虑居里点磁性转变",
+      "induction_bonding: 感应焊接/封装—涉及接触热阻和界面传热",
+      "induction_brazing: 感应钎焊—需要瞬态温度曲线配合冶金工艺窗口"
+    ],
+    "similar_cases": [
+      {
+        "case_id": "busbar_joule_heating_001",
+        "similarity": "medium",
+        "reason": "两者均为电-热耦合问题，但 busbar 为 DC 焦耳热（无涡流/趋肤效应），而感应加热为 AC 感应涡流加热（趋肤效应主导），电磁-热耦合机制不同"
+      },
+      {
+        "case_id": "01_chip_cooling",
+        "similarity": "low",
+        "reason": "芯片冷却涉及热传导和强制对流，无电磁感应耦合，但热边界条件设置和瞬态求解策略有参考价值"
+      },
+      {
+        "case_id": "thermal_actuator_mems_001",
+        "similarity": "low",
+        "reason": "热 MEMS 执行器涉及焦耳热和热膨胀，但激励方式为 DC 传导而非感应涡流"
+      }
+    ],
+    "case_dependency": {
+      "prerequisite_cases": [],
+      "follow_up_cases": [
+        "induction_heating_002: 包含居里点效应的钢材感应淬火——需添加磁导率 μ(T) 和非线性 B-H 曲线",
+        "induction_heating_003: 螺旋线圈感应加热——对比 2D 轴对称 vs 3D 的精度差异",
+        "induction_heating_004: 感应加热+相变（熔化）——需添加相变潜热和动网格或 Level Set",
+        "induction_heating_005: 多线圈感应加热系统——多组线圈相位和幅值优化控制"
+      ]
+    }
+  }
+}

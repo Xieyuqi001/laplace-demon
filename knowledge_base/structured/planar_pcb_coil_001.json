@@ -1,0 +1,400 @@
+{
+  "case_id": "planar_pcb_coil_001",
+  "source": {
+    "application_library_path": "COMSOL_Multiphysics/Applications/ACDC_Module/Layered_Shell/planar_pcb_coil.mph",
+    "pdf_document": "knowledge_base/refs/planar_pcb_coil.pdf",
+    "reference": "COMSOL Application Library > AC/DC Module > Layered Shell > Planar PCB Coil. COMSOL Multiphysics 5.5 官方案例。该模型展示如何使用 Electric Currents in Shells (ecis) 与 Magnetic Fields (mf) 接口计算 PCB 平面线圈的电阻与电感。"
+  },
+  "scene_tags": {
+    "physics_domain": "electromagnetics",
+    "sub_domain": "magnetostatics",
+    "coupling": "单向耦合（壳层电流 → 磁场源，表面电流密度传递）",
+    "geometry_type": "workplane_extrusion_with_block_air_domain",
+    "dimension": "3D",
+    "study_type": "stationary",
+    "application": "planar_pcb_coil_inductor_design"
+  },
+  "expert_judgments": [
+    {
+      "factor": "shell_vs_solid_conduction",
+      "judgment": "对于 PCB 上厚度极薄（0.1 mm）的铜导线，应选用 Electric Currents in Shells (ecis) 而非标准的 Electric Currents (ec) 接口。核心原因：若用 Solid 传导接口，铜层厚度方向需要至少 1-2 层单元才能正确求解电流分布，而面内尺寸为毫米级，会导致极端的长宽比（aspect ratio > 100:1）网格，产生大量低质量单元。ecis 接口将薄导电层作为 2D 壳处理，沿厚度方向使用解析积分（Layered Shell 理论），无需在厚度方向划分网格，大幅降低自由度。该判断适用于任何厚度远小于面内特征尺寸的导电薄层（厚度/特征尺寸 < 1:50）。",
+      "evidence_original": "COMSOL 案例直接使用 Electric Currents in Shells 接口而非 Electric Currents。案例文档明确指出 'Electric Currents in Shells physics interface offers the advantage of drawing the entire coil layout as flat and on the same plane'。",
+      "evidence_inferred": "壳传导基于薄层假设：面内电流密度沿厚度均匀或线性分布，厚度方向电场分量可忽略。当铜厚 0.1 mm、最小线宽约 0.5 mm 时，thickness/width ≈ 0.2，仍在壳模型适用范围内（通常要求 < 0.1-0.2 以保证精度，但 COMSOL 的 Layered Shell 支持多层叠堆并考虑层间耦合，可适当放宽）。",
+      "implication": "使用 ecis 接口可避免在厚度方向划分网格，显著减少计算量。但需要额外定义 Layered Material 和 Layered Material Stack 来设置各层材料与厚度。建模流程比单域 ec 更复杂，需熟悉 Shell 的材料层定义。",
+      "confidence": "high",
+      "applicability_condition": "导电层厚度远小于面内特征尺寸（t/L < 0.1），且面内电流分布为主要关注量。",
+      "not_applicable_when": [
+        "导体厚度与面内尺寸可比（t/L > 0.2），此时壳假设导致显著误差",
+        "需要精确求解厚度方向的电流分布（如趋肤深度小于导体厚度的高频情况）",
+        "导体为实体块状而非薄层结构"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "导体厚度较大或需考虑厚度方向效应",
+          "suggestion": "使用 Electric Currents (ec) 接口 + 扫掠网格（swept mesh），在厚度方向划分 2-4 层单元。"
+        },
+        {
+          "scenario": "高频下趋肤效应明显",
+          "suggestion": "使用 Electric Currents in Shells + Impedance Boundary Condition 近似，或在 Frequency Domain 研究中使用完整 Solid 传导并加密表面网格。"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "interface_selection"
+    },
+    {
+      "factor": "terminal_excitation_type",
+      "judgment": "PCB 线圈的激励应使用 Terminal 节点并指定总电流 I0 = 1 A，而非直接设 Electric Potential 电压值。理由：① 阻抗计算需要已知电流和测得的电压（R = V/I），终端设为电流源可直接得到电压降后处理量；② 1 A 是归一化电流值，使电阻数值直接等于计算电压（以 Ohm 为单位）；③ 电感计算依赖总磁能 Wm 与电流平方的比值 L = 2Wm/I^2，归一化电流简化了后处理。该 Terminal 设置在 ecis 接口中作用于 Edge（边/边界），与常规 3D 传导中作用于面不同——壳传导中电流输入/输出为壳的边。",
+      "evidence_original": "COMSOL 案例中 Terminal 1 节点设置 I0 = 1 A，选择 Edge 12。结果中通过 ecis.V0_1/ecis.I0_1 计算电阻，通过 2*mf.intWm/ecis.I0_1^2 计算电感。",
+      "evidence_inferred": "Terminal 节点的 Current type 在 COMSOL 内部施加电流约束并求解对应的电势分布，该方式在数学上是 Neumann 型边界条件（给定通量）。使用电压源（ElectricPotential）对应 Dirichlet 边界条件，需先估计电压范围并参数扫描，效率更低。对于已知电流的场景（如驱动电路限流），电流源更贴近工程实际。",
+      "implication": "Terminal 节点的电流值直接影响后处理中的归一化计算。推荐设为 1 A 以简化计算，但若实际工况为大电流，可设为实际值直接得到真实压降。注意 ecis 中 Terminal 作用于 Edge，选择时需确认壳的物理边。",
+      "confidence": "high",
+      "applicability_condition": "已知线圈激励电流（或可归一化），且目标为计算线圈阻抗参数。",
+      "not_applicable_when": [
+        "已知的是电压源幅值而非驱动电流",
+        "需要模拟恒压驱动的电路行为（如 LC 谐振）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "已知电压源激励",
+          "suggestion": "使用 ElectricPotential 节点直接设 V = V0，在后处理中通过电流积分（ecis.nJ）计算总电流，再推算阻抗。"
+        },
+        {
+          "scenario": "需模拟恒压源且考虑负载效应",
+          "suggestion": "使用电路接口（Electrical Circuit）与 ecis 耦合，通过 External I vs. U 节点连接。"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "excitation_selection"
+    },
+    {
+      "factor": "magnetic_insulation_closure_surface",
+      "judgment": "在 ecis 的 Ground 边与 Terminal 边之间的额外表面上必须施加 Magnetic Insulation 边界条件，以闭合电流回路满足 Ampere 定律的电流连续性。这是该案例中最重要的技巧性判断。原因：ecis 求解的壳层电流路径在 Terminal 和 Ground 处是开口的（电流从此流入流出），但 Magnetic Fields (mf) 中的 Ampere 定律要求电流密度散度为 0（∇·J = 0），开口电流路径无法满足此条件。通过在 Terminal 和 Ground 之间添加一个虚拟的 Magnetic Insulation 表面，该表面会携带数值诱导的反应面电流密度（reaction surface current density），使总电流在 mf 视角下闭合。该表面在电学上是绝缘的（不参与 ecis 求解），仅在磁学中作为电流回流的载体。",
+      "evidence_original": "COMSOL 案例中在 Geometry 阶段创建了 'Magnetic insulation layer'（Work Plane 3 上的矩形），并在 mf 接口中添加了 Magnetic Insulation 2 作用于该面。案例文档明确写道：'an extra magnetic insulation surface is added between the ground and current terminal. It will carry a reaction (numerically induced) surface current density, making the solution self-consistent with the divergence free nature of currents in Ampere's law.'",
+      "evidence_inferred": "从 Maxwell 方程组，Ampere 定律 ∇ × H = J 要求 J 是无散的（∇·J = 0），这在物理上对应电流必须闭合。对于开口的壳传导模型，电流从 Terminal 流入、从 Ground 流出，若不添加虚拟闭合面，mf 中 Ampere 定律的源项（surface current density）仅存在于 ecis 域内，其散度不为 0，导致磁场方程解不唯一或非物理解。Magnetic Insulation 表面的 n × A = 0 边界条件本质上不阻挡表面电流流动，允许数值上的反应电流密度存在。",
+      "implication": "这个 'trick' 适用于任何将开放电流路径作为磁场源的问题。建模时必须：① 几何中创建一个连接 Terminal 和 Ground 的面；② 该面不参与 ec 求解（不选入 ecis 域）；③ 在 mf 中对该面施加 Magnetic Insulation。缺少该面将导致磁场结果不正确（或求解器不收敛）。",
+      "confidence": "high",
+      "applicability_condition": "使用壳传导或线传导（如 Edge Currents）计算电流分布，然后将其作为磁场源时——任何电流路径在源区域边界上不闭合的情况。",
+      "not_applicable_when": [
+        "电流路径天然闭合（如环形导体、完整回路）",
+        "使用 Coil 特征时（Coil 特征内部自动处理了电流闭合）",
+        "使用完整的 3D 实体传导，Terminal 和 Ground 在同一导体域上的不同面（电流在域内闭合）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "使用 Coil 特征替代几何闭合面",
+          "suggestion": "如果线圈匝数很多（> 10），用 mf 的 Coil 特征（Homogenized 或 Single Conductor 类型）替代显式几何建模 + ecis，Coil 特征内部自动处理电流闭合和匝间耦合。"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "current_conservation_trick"
+    },
+    {
+      "factor": "surface_current_density_coupling",
+      "judgment": "ecis 与 mf 之间的耦合通过 Surface Current Density 节点实现：将 ecis 计算的面电流密度 (JsX, JsY, JsZ) 作为 mf 的源项输入。这是 '单向耦合'（one-way coupling）：ecis 求解电流分布 → Js 传递到 mf → mf 计算磁场。磁场反作用于电流（如涡流、感应效应）在此模型中未考虑，因为 DC 工况下感应效应可忽略。当频率升高至 MHz 级别时，需要增加反向耦合（mf 中的感应电场反馈到 ecis 中的电势），此时应使用完整的电磁场接口（Magnetic and Electric Fields, mef）而非分步耦合。注意：Js 变量的选择必须准确对应到 ecis 解中的面电流密度分量，通常通过表达式框架直接选择 ecis.JsX/Y/Z。",
+      "evidence_original": "COMSOL 案例中 mf 下的 Surface Current Density 1 节点将 Js0 向量设为 (ecis.JsX, ecis.JsY, ecis.JsZ)，边界选择为 PCB。",
+      "evidence_inferred": "面电流密度耦合本质上是将壳传导的解作为磁场方程的源项。由于 ecis 中的 Js 是壳层面内电流密度积分结果（单位 A/m），mf 中的 Surface Current Density 接受同样的单位定义，可以直接赋值。这种耦合方式的优势是解耦求解（先 ecis 再 mf），计算成本低、内存需求小。",
+      "implication": "建模时需确认：① 边界选择一致性——ecis 的 PCB 边界与 Surface Current Density 的边界为同一组面；② 耦合方向——缺乏反向耦合意味着忽略感应反电势和涡流效应，这在 DC 到低频（< 100 kHz）范围可接受，但在更高频段会导致电感高估。",
+      "confidence": "high",
+      "applicability_condition": "DC 或低频（频率低于感应效应开始显著的频段）下的线圈阻抗计算。",
+      "not_applicable_when": [
+        "频率高于 1 MHz，感应反电势不可忽略",
+        "需要考虑线圈中的涡流损耗（如 Litz 线或实心导体）",
+        "需要双向全耦合的热-电-磁分析"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "中高频段需要双向耦合",
+          "suggestion": "使用 Magnetic and Electric Fields (mef) 接口自动处理电场与磁场的双向耦合，或在 ecis + mf 的耦合中添加 Induced Eddy Currents 多物理场节点。"
+        },
+        {
+          "scenario": "验证单向耦合的有效性",
+          "suggestion": "在目标频率下计算趋肤深度 δ = sqrt(2/(ωμσ))，若 δ >> 铜厚（如 DC 下 δ 无限大），单向耦合合理；若 δ <= 铜厚，必须用双向耦合。"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "multiphysics_coupling"
+    },
+    {
+      "factor": "insulating_layer_for_multi_layer_shell",
+      "judgment": "在 ecis 中必须使用 Insulating Layer 特征来控制各金属层之间的绝缘/导电关系。PCB 的上下两层铜之间有 FR4 绝缘层，Intersection 区域（上下铜层交叉重叠处）需要通过 Insulating Layer 设置来防止层间短路。具体做法：在 ecis 中创建两个 Insulating Layer 节点——一个对上铜层的 Backing 层设绝缘，另一个对 Intersection 区域的 Insulator 层设绝缘。这样只有 Via（通孔）区域的 Continuity 边连接上下铜层，形成正确的三匝线圈电流路径。",
+      "evidence_original": "COMSOL 案例中在 ecis 下添加了两个 Insulating Layer 节点：Insulating Layer 1 选择 Backing (FR4) 层，Insulating Layer 2 选择 Intersections 中的 Insulator 层。同时使用 Continuity 1-4 特征在边处连接不同层的金属部分。",
+      "evidence_inferred": "Layered Shell 的本质是将多层材料叠堆在同一组壳边界上。如果不在指定层施加绝缘约束，ecis 默认所有金属层是电连通的（类似并联），这将导致短路——电流不会沿着线圈路径走，而是直接穿过绝缘层。Insulating Layer 明确指定了哪些层不导电（绝缘层），只保留金属层处的导电性。Continuity 边则负责在指定位置（Via 处）建立层间电连接。",
+      "implication": "多层 PCB 壳模型的核心工作流：① 定义各层的 Layered Material（金属层 + 绝缘层）；② 在 ecis 中对每个层叠区域应用 Insulating Layer 来关闭非期望的导电通道；③ 在需要层间电气连接的位置使用 Continuity 边特征。Verification：绘制通过厚度的电流密度切片确认电流仅沿设计路径流动。",
+      "confidence": "high",
+      "applicability_condition": "使用 Layered Shell 模拟多层 PCB 或任何有绝缘/导通层间关系的薄层结构。",
+      "not_applicable_when": [
+        "单层金属化壳（无绝缘层需求）",
+        "使用完整的 3D 实体模型模拟各层（此时用接触阻抗或完美电导体边界条件）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "层间有部分导通而非完全绝缘",
+          "suggestion": "在 Layered Material 定义中用各向异性电导率：面内为金属电导率，法向为低电导率（模拟绝缘层泄漏），不使用 Insulating Layer。"
+        },
+        {
+          "scenario": "需要模拟层间热传导而非电流传导",
+          "suggestion": "使用 Shell Heat Transfer 或 Heat Transfer in Layered Shells 接口，配合 Layered Material 的热属性定义。"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "layered_insulation_control"
+    },
+    {
+      "factor": "geometric_explicit_vs_homogenized_coil",
+      "judgment": "对于匝数较少（3 匝）的平面线圈，直接通过几何显式绘制每匝的轨迹并划分网格是可行的，但随匝数增加该方法的网格尺寸会快速增长。当匝数超过 10 或线宽小于 0.1 mm 时，建议使用 Magnetic Fields 接口中的 Coil 特征（Homogenized 类型）替代显式几何 + ecis 耦合的方案。Coil 特征将多匝绕组等效为均匀电流密度分布，无需逐匝绘制几何，且支持按匝数/电流/截面积参数化建模，在处理数 10-100 匝的线圈时优势显著。不过 Coil 特征无法精确捕捉匝间邻近效应（proximity effect）和各匝电流分布差异，对于需要精确欧姆损耗分析的高频场景，显式几何仍然是必要选择。",
+      "evidence_original": "COMSOL 案例采用显式几何方法：在 Work Plane 上逐一绘制多段线（Polygon）构造三匝螺旋路径，并通过几何 Union/Delete 操作完成线圈形状。案例文档声明此案例展示的功能 'applicable to a wide range of geometric configurations'。",
+      "evidence_inferred": "从网格统计：显式 3 匝线圈在壳面上需约 1000-2000 个三角形单元，计算量尚可。但对于 10 匝以上线圈，几何绘制复杂度 O(N)（每匝至少 4 段线段 + 2 个圆弧），网格和求解规模 O(N^1.5-N^2)，显式方法的边际成本快速递增。Coil 特征将规模降为 O(1)，牺牲的是匝间空间电流分布的准确性。",
+      "implication": "在规划线圈类模型时，根据匝数 N 和精度需求做出选择：N < 5 且需精确损耗 → 显式几何 + ecis；5 < N < 20 且以电感为主要目标 → Coil Homogenized 特征；N > 20 或参数优化扫描 → 必须使用 Coil 特征。Coil 特征需要定义线圈截面方向和绕组窗口，设置稍复杂但在规模化计算中值得投入。",
+      "confidence": "high",
+      "applicability_condition": "任意平面/螺旋线圈建模决策阶段。",
+      "not_applicable_when": [
+        "需求中包括匝间邻近效应的高精度分析（必须显式几何）",
+        "线圈形状极不规则，无法用标准 Coil 截面定义描述"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "中等匝数（5-15 匝）且需兼顾精度和效率",
+          "suggestion": "采用 Hybrid 策略：将线圈分组，每组使用一个 Coil 特征对象，模拟多段不同匝数的并联/串联绕组。"
+        },
+        {
+          "scenario": "参数化扫描大量设计变体",
+          "suggestion": "完全放弃显式几何，使用 Coil 特征的 Homogenized 模式 + 参数化截面几何（通过 Analytic 函数定义线圈窗口），实现匝数/间距/线宽的自动扫描。"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "geometric_simplification_strategy"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ecis",
+        "comsol_interface": "ElectricCurrentsInShells",
+        "domain": "electromagnetics",
+        "equation_form": "Stationary",
+        "shell_type": "layered_shell",
+        "boundary_selection": "PCB (Union Selection of Top + Bottom)",
+        "boundary_conditions": [
+          {
+            "feature_name": "ConductiveShell",
+            "comsol_type": "ConductiveShell",
+            "entity_level": "boundary",
+            "selection": "PCB",
+            "parameters": {
+              "shell_type": "layered"
+            },
+            "role": "默认壳传导模型，定义壳域的导电属性"
+          },
+          {
+            "feature_name": "Terminal",
+            "comsol_type": "Terminal",
+            "entity_level": "edge",
+            "selection": "Edge 12 (manual)",
+            "parameters": {
+              "terminal_type": "Current",
+              "I0": 1.0,
+              "unit": "A"
+            },
+            "role": "电流激励终端，注入 1A 总电流"
+          },
+          {
+            "feature_name": "Ground",
+            "comsol_type": "Ground",
+            "entity_level": "edge",
+            "selection": "Edge 14 (manual)",
+            "parameters": {},
+            "role": "接地参考，V = 0"
+          },
+          {
+            "feature_name": "InsulatingLayer_1",
+            "comsol_type": "InsulatingLayer",
+            "entity_level": "boundary",
+            "selection": "All boundaries",
+            "parameters": {
+              "layer": "Backing - Backing under upper metallization"
+            },
+            "role": "上铜层的 FR4 背衬绝缘，防止电流通过背衬层"
+          },
+          {
+            "feature_name": "InsulatingLayer_2",
+            "comsol_type": "InsulatingLayer",
+            "entity_level": "boundary",
+            "selection": "All boundaries",
+            "parameters": {
+              "layer": "Intersections (stlmat3)-[lmat2]-[lmat1]-[...]"
+            },
+            "role": "交叉重叠区域的绝缘层（FR4），防止上下层短路"
+          },
+          {
+            "feature_name": "Continuity_1",
+            "comsol_type": "Continuity",
+            "entity_level": "edge",
+            "selection": "via edges (source=Upper metallization, dest=Intersections)",
+            "parameters": {
+              "source": "Upper metallization (stlmat1)-[lmat1]-[lmat1]",
+              "destination": "Intersections (stlmat3)-[lmat2]-[lmat1]-[...]"
+            },
+            "role": "上铜层到交叉层的边沿连续性连接（顶部 via 连接）"
+          },
+          {
+            "feature_name": "Continuity_2",
+            "comsol_type": "Continuity",
+            "entity_level": "edge",
+            "selection": "via edges (source=Upper metallization, dest=Vias)",
+            "parameters": {
+              "source": "Upper metallization (stlmat1)-[lmat1]-[lmat1]",
+              "destination": "Vias (stlmat4)-[lmat2]-[lmat3]-[...]"
+            },
+            "role": "上铜层到通孔金属化的连接"
+          },
+          {
+            "feature_name": "Continuity_3",
+            "comsol_type": "Continuity",
+            "entity_level": "edge",
+            "selection": "via edges (source=Lower metallization, dest=Intersections)",
+            "parameters": {
+              "source": "Lower metallization (stlmat2)-[lmat2]",
+              "destination": "Intersections (stlmat3)-[lmat2]-[lmat1]-[...]"
+            },
+            "role": "下铜层到交叉层的连接"
+          },
+          {
+            "feature_name": "Continuity_4",
+            "comsol_type": "Continuity",
+            "entity_level": "edge",
+            "selection": "via edges (source=Lower metallization, dest=Vias)",
+            "parameters": {
+              "source": "Lower metallization (stlmat2)-[lmat2]",
+              "destination": "Vias (stlmat4)-[lmat2]-[lmat3]-[...]"
+            },
+            "role": "下铜层到通孔金属化的连接"
+          }
+        ]
+      },
+      {
+        "tag": "mf",
+        "comsol_interface": "MagneticFields",
+        "domain": "electromagnetics",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "SurfaceCurrentDensity",
+            "comsol_type": "SurfaceCurrentDensity",
+            "entity_level": "boundary",
+            "selection": "PCB",
+            "parameters": {
+              "Js0_x": "ecis.JsX",
+              "Js0_y": "ecis.JsY",
+              "Js0_z": "ecis.JsZ"
+            },
+            "role": "从 ecis 解中传递面电流密度作为磁场源项"
+          },
+          {
+            "feature_name": "MagneticInsulation_closure",
+            "comsol_type": "MagneticInsulation",
+            "entity_level": "boundary",
+            "selection": "Insulation (work plane 3 rectangle)",
+            "parameters": {},
+            "role": "在 Terminal 与 Ground 之间添加虚拟闭合面，满足 Ampere 定律的电流连续性"
+          },
+          {
+            "feature_name": "MagneticInsulation_default",
+            "comsol_type": "MagneticInsulation",
+            "entity_level": "boundary",
+            "selection": "All exterior boundaries of air domain",
+            "parameters": {},
+            "role": "mf 默认在外边界施加 n x A = 0，磁通不能穿透外边界"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "type": "surface_current_density",
+        "source_interface": "ecis",
+        "destination_interface": "mf",
+        "coupling_variable": "ecis.Js -> mf.SurfaceCurrentDensity.Js0",
+        "direction": "one_way",
+        "description": "ecis 计算的面电流密度作为 mf 的激励源，求解磁场分布"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver_sequence": ["ecis (stationary)", "mf (stationary)"],
+      "linear_solver": "default iterative",
+      "relative_tolerance": 0.001,
+      "mesh_notes": "PCB 壳面上三角形网格最大尺寸 0.35 mm；空气域自由四面体网格，粒度默认"
+    }
+  },
+  "key_parameters": {
+    "geometry": {
+      "coil_turns": 3,
+      "copper_thickness_m": 1e-4,
+      "via_thickness_m": 2e-4,
+      "fr4_backing_thickness_m": 3e-4,
+      "fr4_insulator_thickness_m": 2e-4,
+      "substrate_material": "FR4 (Circuit Board)",
+      "conductor_material": "Copper",
+      "coil_outer_diameter_mm": 12.0,
+      "air_domain_size_mm": [18, 17, 10]
+    },
+    "physics": {
+      "excitation_current_A": 1.0,
+      "frequency": "DC (stationary)",
+      "shell_type": "Layered shell",
+      "layered_material_stacks": [
+        "Upper metallization (Top boundary)",
+        "Lower metallization (Bottom boundary)",
+        "Intersections (overlap region)",
+        "Vias (via boundaries)"
+      ]
+    },
+    "materials": {
+      "copper_conductivity_S_per_m": 5.998e7,
+      "copper_relative_permittivity": 1.0,
+      "copper_relative_permeability": 1.0,
+      "fr4_conductivity_S_per_m": 0.0,
+      "fr4_relative_permittivity": 4.8,
+      "air_conductivity_S_per_m": 0.0,
+      "air_relative_permittivity": 1.0,
+      "air_relative_permeability": 1.0
+    }
+  },
+  "results_summary": {
+    "resistance_mOhm": 21.5,
+    "inductance_uH": 0.06,
+    "resistance_formula": "ecis.V0_1 / ecis.I0_1",
+    "inductance_formula": "2 * mf.intWm / ecis.I0_1^2",
+    "postprocessing_nodes": [
+      "Global Evaluation: ecis.V0_1/ecis.I0_1 计算电阻",
+      "Global Evaluation: 2*mf.intWm/ecis.I0_1^2 计算电感",
+      "Electric Potential (ecis): 壳上电位分布图",
+      "Magnetic Flux Density Norm (mf): 磁场模分布 + Arrow Surface 显示面电流方向"
+    ],
+    "validation_notes": "案例文档给出确定值 21.5 mOhm 和 0.06 uH。建模时应与已知解析公式（如 Wheeler 公式、Mohan 公式）对比以验证模型正确性。需要注意的是该电感值对应的是 3 匝线圈，匝数变化后与经验公式趋势一致。",
+    "frequency_range_validity": "DC - < 100 kHz（以下单向耦合有效，超过后需双向耦合或全 Maxwell 求解器）"
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "PCB 平面螺旋电感/变压器建模",
+      "无线充电线圈的电阻与互感计算",
+      "RFID 天线阻抗仿真",
+      "MEMS 微线圈器件"
+    ],
+    "similar_cases": [
+      {
+        "case_id": "busbar_joule_heating_001",
+        "similarity": "同为 AC/DC 模块电流传导问题，但 busbar 使用 Solid Electric Currents 而非 Shell，且包含焦耳热耦合"
+      },
+      {
+        "case_id": "circuit_board_forced_3d_001",
+        "similarity": "同为 PCB/电路板级电磁仿真，关注电流分布和热管理"
+      }
+    ],
+    "warnings": [
+      "该模型的 Coil 非 COMSOL Coil feature，而是显式几何线圈 + 壳传导 + 面电流密度耦合。读者不应混淆两者。",
+      "Teriminal 和 Ground 作用于壳的 Edge 而非 Face，这是壳传导接口与实体传导接口的重要差异。",
+      "Magnetic Insulation 虚拟面是纯数值技巧，无物理对应物——建模时需注意不要将其误解为物理上的磁屏蔽。"
+    ]
+  }
+}

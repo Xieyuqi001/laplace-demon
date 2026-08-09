@@ -1,0 +1,324 @@
+{
+  "case_id": "backstep_laminar_001",
+  "source": {
+    "application_library_path": "COMSOL_Application_Library/Fluid_Dynamics/backstep_laminar",
+    "pdf_document": "docs/backstep_laminar_001_spec.pdf",
+    "reference": "COMSOL Application Library Manual — Laminar Flow: Backward Facing Step;经典CFD基准案例（BFS Benchmark, Armaly et al. 1983）"
+  },
+  "scene_tags": {
+    "physics_domain": "fluid_dynamics",
+    "sub_domain": "internal_flow",
+    "coupling": "none (single physics)",
+    "geometry_type": "channel_with_step",
+    "dimension": "2D",
+    "study_type": "stationary",
+    "application": "benchmark / flow separation validation"
+  },
+  "expert_judgments": [
+    {
+      "factor": "inlet_velocity_profile",
+      "judgment": "入口边界条件必须使用充分发展的层流速度分布（抛物线/泊肃叶分布），而非均匀速度入口。原因：后向台阶流动的回流区长度强烈依赖于入口处的速度剖面形态——均匀入口会显著缩短回流区（误差可达30%以上），使基准比较失去意义。充分发展的抛物线剖面对应于入口段之前的直管道段足够长时的物理真实情况。",
+      "evidence_original": "Armaly et al. (1983) 实验与DNS结果均采用充分发展入口剖面；COMSOL Application Library中backstep案例默认使用'Inlet with Fully Developed Flow'特征。",
+      "evidence_inferred": "充分发展入口保证了台阶前的速度分布是物理上可达的稳定状态。若入口紧贴台阶（无上游发展段），则真实物理中剖面尚未充分发展，此时使用均匀速度入口可能是更实际的近似，但需在文档中明示。",
+      "implication": "在COMSOL中应选择'Inlet (Fully Developed Flow)'边界条件，设定平均流速或体积流量，而不是'Inlet (Velocity)'并手动输入均匀速度分布。这将自动为矩形截面生成抛物线剖面。",
+      "confidence": "high",
+      "applicability_condition": "入口上游有足够长的直管道段（L_entry >= 0.05*Re*D_h）以使流动充分发展",
+      "not_applicable_when": [
+        "入口紧邻台阶（无上游发展段）",
+        "入口处存在扰流或非充分发展条件",
+        "高雷诺数下流动可能提前转捩"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "入口紧邻台阶，无法设置上游发展段",
+          "suggestion": "使用'Inlet (Velocity)'并手动输入充分发展剖面函数 u(y)=6*U_avg*(y/H)*(1-y/H)，或使用'Inlet (Fully Developed Flow)'在入口虚拟延伸段进行流动求解"
+        },
+        {
+          "scenario": "入口雷诺数较高（Re > 500），可能无法维持层流",
+          "suggestion": "切换到'Inlet (Velocity, Laminar Inflow)'或考虑入口段长度的精确计算"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_selection"
+    },
+    {
+      "factor": "outlet_boundary_distance_and_type",
+      "judgment": "出口边界必须放置在台阶下游足够远处（L_out >= 30h）以确保回流区完全被包含在计算域内，且出口处的流动已基本恢复为充分发展状态。出口边界类型应为'Outlet (Pressure, p=0)'，并配合'Suppress Backflow'选项。若出口距离过短，回流区被截断将导致上游压力场失真和回流区长度计算错误。",
+      "evidence_original": "Armaly et al. (1983) 实验中下游管段 L_out/h >= 50; COMSOL Application Library backstep案例推荐 L_out >= 30h; Gresho (1991) 关于出口边界条件的分析指出压力出口对回流区解耦的要求。",
+      "evidence_inferred": "后向台阶的分离泡（recirculation zone）长度在 Re=100 时约为 5h，但下游压力场的恢复需要更长的域。若出口距离不足，压力边界条件的反射效应会人为改变回流区的压力梯度。'Suppress Backflow'防止出口处的数值回流反向流入域内干扰解。",
+      "implication": "设置几何时，台阶下游延伸段不低于 30 倍台阶高度。COMSOL 中使用'Outlet (Pressure, p=0)'且勾选'Suppress Backflow'。对于 3D 模型，同样遵守此距离准则。",
+      "confidence": "high",
+      "applicability_condition": "亚声速不可压流动，出口处流动已基本单向且梯度较小",
+      "not_applicable_when": [
+        "出口处有流动分离或强烈回流（需要使用'Outlet (No Viscous Stress)'或延长计算域）",
+        "可压缩流动（需使用不同的出口条件）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "计算资源受限无法延长下游域",
+          "suggestion": "使用'Outlet (No Viscous Stress, Normal Stress = 0)'作为替代，但需验证回流区长度对域长度的敏感性"
+        },
+        {
+          "scenario": "需要指定非零出口压力",
+          "suggestion": "使用'Outlet (Pressure)'并指定 p = p_out，适用于有已知背压的场景"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "domain_design"
+    },
+    {
+      "factor": "wall_boundary_treatment",
+      "judgment": "固体壁面应使用'Wall (No Slip)'边界条件。对于 Re=100 的层流后向台阶，壁面剪切应力由物理解直接计算得出，不需要也不应该使用壁面函数（wall functions）。湍流壁面函数在此低雷诺数层流条件下完全不适用，会引入量级误差。壁面附近的网格应足够精细以解析边界层（y+ < 1 在层流中自动满足，因为特征速度低）。",
+      "evidence_original": "COMSOL Laminar Flow 接口默认壁面条件为 No Slip; White (2006) Viscous Fluid Flow 指出层流中壁面条件直接施加无滑移而非壁面函数。",
+      "evidence_inferred": "层流 Navier-Stokes 方程直接在壁面施加 u=0 是适定的。壁面函数是对湍流边界层近壁区的近似模型，在层流中没有物理基础。对于 Re=100 的后向台阶，特征速度约 0.1-0.5 m/s，流道高度约 0.01-0.05 m，边界层厚度可解析，不需要壁面函数。",
+      "implication": "在 COMSOL 中直接添加'Wall (No Slip)'边界条件。不需要在物理场设置中启用湍流壁面函数。网格在壁面处不需要特殊的膨胀层要求（但推荐加密以准确捕捉回流区附着点）。",
+      "confidence": "high",
+      "applicability_condition": "层流流动（Re < 临界雷诺数）",
+      "not_applicable_when": [
+        "雷诺数超过转捩值（Re > 500-1000，具体取决于几何和入口扰动）",
+        "使用湍流模型时（k-epsilon, k-omega 等）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "雷诺数升高至层流-湍流转捩区",
+          "suggestion": "使用'Wall (No Slip)'仍正确，但物理场应切换为'Laminar Flow with Transition'或'k-omega Turbulent Flow'并配合对应的壁面处理"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_selection"
+    },
+    {
+      "factor": "reference_pressure_and_pressure_constraint",
+      "judgment": "不可压 Navier-Stokes 方程中压力仅以梯度形式出现，必须在一个点（或面）上固定压力参考值以消除解的不唯一性。推荐将压力约束点设置在出口边界上（p=0），这样可以使求解器获得良好条件数的刚度矩阵。不要在壁面或入口附近设置压力参考点——这会因压力梯度变化剧烈而降低收敛性。",
+      "evidence_original": "COMSOL Laminar Flow 接口文档——'pressure point constraint'章节; Elman, Silvester & Wathen (2014) Finite Elements and Fast Iterative Solvers。",
+      "evidence_inferred": "如果在某个边界上指定了压力边界条件（如出口 p=0），则隐式已提供压力参考。如果所有边界都是速度和壁面条件，则必须显式添加'Pressure Point Constraint'。对于后向台阶案例，出口使用压力边界条件自然提供了参考，无需额外约束。",
+      "implication": "如果在 COMSOL 中使用'Outlet (Pressure, p=0)'，该边界本身提供了压力参考，不需要额外步骤。如果改为'Outlet (No Viscous Stress)'，则必须在域内某点添加'Pressure Point Constraint (p=0)'，通常选在出口边界的一个角点上。",
+      "confidence": "high",
+      "applicability_condition": "仅含速度边界条件（无压力边界）的不可压流动",
+      "not_applicable_when": [
+        "已设置至少一个压力边界条件（如压力出口）",
+        "可压缩流动（密度与压力耦合，无需压力约束）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "所有边界均为速度/壁面条件，无压力出口",
+          "suggestion": "添加'Pressure Point Constraint'节点，选择出口端面上的一个顶点，设定 p=0"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "solver_configuration"
+    },
+    {
+      "factor": "element_discretization_order",
+      "judgment": "对于层流后向台阶，推荐使用 P2+P1 离散（速度二阶、压力一阶，即 Taylor-Hood 单元），该组合满足 Ladyzhenskaya-Babuska-Brezzi (LBB) 稳定性条件，可避免压力场的伪振荡。P1+P1（速度与压力均一阶）仅在使用 stabilized formulation 时才允许。COMSOL 默认的 Laminar Flow 接口已自动选择合适的离散化（默认 P2+P1），但在定制时不应将压力降阶为与速度同阶而不启用稳定化。",
+      "evidence_original": "COMSOL Multiphysics Reference Manual — discretization section; Babuska (1973) 关于混合有限元法的稳定性条件。",
+      "evidence_inferred": "后向台阶流动在台阶拐角处存在压力奇异点（理论上应力在该点无穷大），高阶单元（P2）能更好地捕捉这一奇异性附近的压力场变化。P1 压力插值过于刚性，在回流区-主流区交界面处可能产生虚假的压力波动。P2+P1 在计算精度和计算成本之间取得了良好平衡。",
+      "implication": "COMSOL 中保持 Laminar Flow 接口的默认离散化设置（速度 P2+P1 或 P2+P2）。如果手动修改，确保 pressure 不低于 velocity 的阶数，或勾选'Stabilization'选项。对于内存受限的情况，可使用 P1+P1 + stabilization。",
+      "confidence": "high",
+      "applicability_condition": "低至中等雷诺数（Re < 500）的不可压层流，使用 Galerkin 有限元法",
+      "not_applicable_when": [
+        "使用 stabilized formulation (GLS/SUPG) 时，P1+P1 也可接受",
+        "高雷诺数下对流占优，需稳定化处理，高阶离散的优势会被数值扩散掩盖"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "计算资源受限，需减少自由度",
+          "suggestion": "使用 P1+P1 + SUPG/PSPG 稳定化，COMSOL 中在'Laminar Flow'节点下启用'Consistent Stabilization'中的'Streamline Diffusion'和'Crosswind Diffusion'"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "numerics_selection"
+    },
+    {
+      "factor": "initial_condition_strategy",
+      "judgment": "对于 Re=100 的后向台阶，使用零初始条件（u=0, p=0）通常足以收敛，但更稳健的策略是先求解 Stokes 方程（即忽略惯性项）作为初始条件，再以该解作为 Newton 迭代的起点求解完整 Navier-Stokes 方程。该方法可避免 Newton 迭代在高雷诺数下发散，尤其当 Re > 200 时推荐使用。",
+      "evidence_original": "Elman, Silvester & Wathen (2014) 推荐 continuation 方法处理对流占优问题; COMSOL 中的'Auxiliary Sweep'功能可使用 Re 作为参数进行缓慢递增。",
+      "evidence_inferred": "后向台阶的分离泡随 Re 增加从无到有（在 Re < 临界值时无回流）、从小到大连续演变。从 Stokes 解（Re=0，无分离）开始，逐步增加 Re 到目标值，每个 steps 的收敛解作为下一步的初始解，是最可靠的求解策略。这与物理上的真实过程一致（从静止开始加速流动）。",
+      "implication": "在 COMSOL 中可在 Study 节点下使用'Parametric Sweep'，参数为 Re（或入口速度），范围从 1 到 100（如 1, 5, 10, 20, 50, 100）。COMSOL 会自动将上一步的解作为下一步的初始值。也可以先添加一个'Stationary'研究步仅包含 Stokes 方程，再添加第二个研究步从 Stokes 解启动完整 NS 求解。",
+      "confidence": "high",
+      "applicability_condition": "定常解存在且 Re 从低到高单调递增的物理过程",
+      "not_applicable_when": [
+        "Re 极低（Re < 10），零初始条件即可收敛",
+        "非定常流动，需要使用瞬态求解器和合适的初始场"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "Re 较高（200-500），零初始条件易发散",
+          "suggestion": "使用'Auxiliary Sweep'将 Re 作为参数分段递增，步长根据经验取 delta_Re = 20-50"
+        },
+        {
+          "scenario": "出口回流导致瞬态不可压求解器发散",
+          "suggestion": "启用'Reinitialization'或使用'Transient'研究逐步逼近稳态"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "solver_strategy"
+    },
+    {
+      "factor": "mesh_resolution_in_recirculation_zone",
+      "judgment": "回流区及其附着点附近的网格分辨率是决定回流区长度预测精度的最关键网格因素。台阶拐角处存在应力奇点，需要局部加密；回流区末端附着点附近速度梯度大，也需要足够的分辨率。推荐在台阶拐角处采用等比加密（最小单元尺寸 <= 0.05h），在附着点预测区域（4h-6h 之间）加密到 <= 0.1h。整个回流区使用较均匀的网格而非急剧过渡。",
+      "evidence_original": "Gartling (1990) 对后向台阶的网格收敛性研究表明回流区长度对台阶附近网格极其敏感; COMSOL Application Library backstep 案例采用自适应局部加密。",
+      "evidence_inferred": "台阶拐角在理论上是一个应力奇异点（不可压无滑移壁面+直角拐角），在该处速度梯度 → ∞。网格越粗，奇异性的数值耗散越大，回流区长度越小。附着点即壁面剪切应力为零的点，其位置取决于回流泡内的压力梯度和动量交换，需要网格同时解析近壁区速度剖面和回流区内的循环流动。",
+      "implication": "COMSOL 中使用'Free Triangular'（2D）/ 'Free Tetrahedral'（3D）网格，在台阶拐角和壁面附近设置尺寸控制边（size control edges），最小单元尺寸设为 0.01h-0.05h。或者使用'Adaptive Mesh Refinement'基于速度梯度自动加密。推荐进行网格收敛性研究（至少 3 套网格）来确认回流区长度不再随网格加密变化。",
+      "confidence": "high",
+      "applicability_condition": "所有包含流动分离和再附的壁面边界层问题",
+      "not_applicable_when": [
+        "使用壁面函数（湍流模型）时，近壁网格需按照 y+ 要求布置而非基于回流区特征",
+        "使用浸入边界法（IBM）时"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "不确定最优网格尺寸",
+          "suggestion": "执行网格收敛性分析：从 h_min = 0.2h 开始逐步加密至 0.01h，监测回流区长度 X_r/h 的变化，当变化 < 2% 时认为收敛"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "mesh_strategy"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ns",
+        "comsol_interface": "Laminar Flow (spf)",
+        "domain": "fluid_dynamics",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Inlet (Fully Developed Flow)",
+            "parameters": {
+              "boundary_selection": "入口边界（台阶上游端面）",
+              "flow_direction": "Normal",
+              "flow_rate_type": "Average velocity",
+              "U_avg": "0.1 [m/s] (根据 Re=100, 水力直径 D_h, 运动粘度 nu=1e-6 计算)",
+              "entry_length_type": "Automatic (COMSOL 自动计算入口段长度)",
+              "entry_length": "L_entry (用户可手动指定，当自动计算结果不符合几何时)"
+            }
+          },
+          {
+            "feature_name": "Outlet (Pressure)",
+            "parameters": {
+              "boundary_selection": "出口边界（台阶下游端面）",
+              "pressure": "0 [Pa]",
+              "suppress_backflow": "true",
+              "normal_stress_type": "Normal stress (recommended for internal flows)"
+            }
+          },
+          {
+            "feature_name": "Wall (No Slip)",
+            "parameters": {
+              "boundary_selection": "上壁面、下壁面（含台阶垂直面）",
+              "wall_condition": "No slip (u = 0)",
+              "apply_on_interior": "false"
+            }
+          },
+          {
+            "feature_name": "Pressure Point Constraint (if needed)",
+            "parameters": {
+              "point_selection": "出口边界上任一角点",
+              "pressure": "0 [Pa]"
+            }
+          }
+        ]
+      }
+    ],
+    "couplings": [],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver": "PARDISO (或 MUMPS, 取决于自由度)",
+      "relative_tolerance": 0.001,
+      "parametric_sweep": {
+        "parameter_name": "Re (或 U_in)",
+        "range": "1, 5, 10, 20, 50, 100 (渐进扫掠)"
+      }
+    }
+  },
+  "key_parameters": {
+    "geometry": {
+      "description": "2D 后向台阶几何参数",
+      "step_height": "h = 0.01 [m]",
+      "inlet_channel_height": "H_in = 0.01 [m]",
+      "outlet_channel_height": "H_out = 0.02 [m] (扩张比 2:1)",
+      "inlet_length": "L_in >= 0.05 [m] (入口发展段, 由 Fully Developed Flow 特征自动计算或手动延长)",
+      "outlet_length": "L_out >= 0.3 [m] (下游延伸段, >= 30h)",
+      "case_height_ratio_expansion": "2:1"
+    },
+    "fluid_properties": {
+      "density": "rho = 1 [kg/m^3] (为简化, 或使用实际流体性质)",
+      "dynamic_viscosity": "mu = 1e-3 [Pa*s] (对应 nu = 1e-3 [m^2/s], 为简化)",
+      "kinematic_viscosity": "nu = mu / rho = 1e-3 [m^2/s]",
+      "fluid_model": "Incompressible Newtonian"
+    },
+    "dimensionless_numbers": {
+      "Reynolds_number": "Re = rho * U_avg * D_h / mu = 100 (基于水力直径或台阶高度)",
+      "Re_based_on_step_height": "Re_h = U_avg * h / nu = 50",
+      "expansion_ratio": "ER = H_out / H_in = 2"
+    },
+    "expected_reference_results": {
+      "source": "Armaly et al. (1983), Gartling (1990)",
+      "reattachment_length": "X_r / h = 5.0 - 5.5 (Re_h = 50, ER = 2, 2D 定常层流)",
+      "primary_recirculation_center": "(x/h ~ 1.5, y/h ~ -0.3) 相对台阶拐角",
+      "max_reverse_velocity": "u_max_rev / U_avg = 0.15 - 0.20 (回流区最大反向速度)"
+    }
+  },
+  "results_summary": {
+    "primary_outputs": [
+      {
+        "name": "回流区长度 (Reattachment Length)",
+        "symbol": "X_r / h",
+        "expected_value": "5.0 ~ 5.5",
+        "measurement": "从台阶拐角沿壁面到壁面剪切应力恢复正值的第一个零点位置",
+        "validation_criteria": "与 Armaly (1983) 实验结果偏差 < 10% 为合格，< 5% 为良好"
+      },
+      {
+        "name": "速度剖面 (Velocity Profiles)",
+        "symbol": "u(y)/U_avg at x/h = 1, 3, 5, 10",
+        "expected_value": "下游各截面恢复情况的定量比较",
+        "measurement": "在多个下游位置提取横向速度分布",
+        "validation_criteria": "与直接数值模拟 (DNS) 或实验数据定性一致"
+      },
+      {
+        "name": "壁面摩擦系数 (Skin Friction Coefficient)",
+        "symbol": "C_f = tau_w / (0.5*rho*U_avg^2)",
+        "expected_value": "负值区对应回流区，零点对应附着点",
+        "measurement": "沿下壁面提取壁面剪切应力",
+        "validation_criteria": "附着点位置与回流区长度一致"
+      },
+      {
+        "name": "压力恢复系数 (Pressure Recovery)",
+        "symbol": "C_p = (p - p_ref) / (0.5*rho*U_avg^2)",
+        "expected_value": "台阶后压力先下降后逐渐恢复",
+        "measurement": "沿主流方向提取中心线压力",
+        "validation_criteria": "总压力降应与入口出口动量变化一致"
+      }
+    ],
+    "convergence_indicators": [
+      "日志中的'solution time'稳定",
+      "回流区长度随网格加密收敛（变化 < 2%）",
+      "残差（residual）< 1e-3",
+      "出口质量流量与入口质量流量相对偏差 < 0.1%（质量守恒）"
+    ]
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "管道扩张段（diffuser）内的流动分离分析",
+      "微流控通道台阶结构中的回流控制",
+      "换热器入口段流动分离",
+      "阻流（flow over a backward-facing step）的教学演示和代码验证"
+    ],
+    "similar_cases": [
+      {
+        "case_id": "pipe_contraction_001",
+        "similarity": "同为管道截面突变问题，但为收缩（contraction）而非扩张（expansion）"
+      },
+      {
+        "case_id": "cavity_laminar_001",
+        "similarity": "同为封闭/半封闭空间内的回流流动驱动问题"
+      },
+      {
+        "case_id": "forwardstep_laminar_001",
+        "similarity": "正向台阶（forward-facing step），几何方向相反但物理机制（分离+再附）相似"
+      }
+    ]
+  }
+}

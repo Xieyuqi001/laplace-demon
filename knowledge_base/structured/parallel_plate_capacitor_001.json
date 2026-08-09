@@ -1,0 +1,331 @@
+{
+  "case_id": "parallel_plate_capacitor_001",
+  "source": {
+    "application_library_path": "ACDC_Module/Capacitive_Devices/capacitor_dc",
+    "pdf_document": "COMSOL_ACDC_Module_Manual/ch05_capacitor_dc_computing_capacitance",
+    "reference": "COMSOL Application Library: AC/DC Module > Capacitive Devices > Computing Capacitance (capacitor_dc), approximately 43 pF"
+  },
+  "scene_tags": {
+    "physics_domain": "electromagnetics",
+    "sub_domain": "electrostatic_capacitance",
+    "coupling": "无(单物理场)",
+    "geometry_type": "parallel_plate_with_dielectric_disk_and_leads",
+    "dimension": "3D",
+    "study_type": "stationary",
+    "application": "capacitor_capacitance_and_fringing_field_analysis"
+  },
+  "expert_judgments": [
+    {
+      "factor": "电极域排除策略：Terminal/Ground 边界条件替代域内求解",
+      "judgment": "本模型采用'电极域排除法'（第二类方法）：将金属电极域（Domain 2,4,5,6）从 Electrostatics 物理场选择中排除，仅在电极与空气/介质的交界面上施加 Terminal（电压端）和 Ground（接地端）边界条件。这是静电电容建模的推荐做法，原因如下：(1) 物理合理性——金属导体在静电场中为等势体，内部电场为零，无需在导体内求解 Laplace 方程，仅需在导体表面施加等势约束；(2) 计算效率——排除导体域可减少约 20%-40% 的自由度（尤其当导体厚度小的扫描体网格即可划分时），聚焦于空气和介电体域；(3) 电容计算便利性——Terminal 边界条件自动计算 Maxwell 电容矩阵（es.C11），无需后处理积分操作。该方法的关键前提是：排除的导体域必须是理想导体（σ → ∞），且问题为纯静电条件（无电流流过导体），若模型涉及电阻/电容混合（RC 瞬态）则不能单纯排除。可替代的第一类方法是将 Terminal 域特征（Terminal domain feature）直接施加在导体域上，但该方式在 COMSOL 中默认使用传导电流密度积分（需额外考虑导体内部电流），不适用于纯静电等势体情况。",
+      "evidence_original": "COMSOL Application Library capacitor_dc 文档 Page 3: 'there are two approaches that can be followed: apply the Terminal domain feature on the electrodes, or remove the electrode domains and apply appropriate boundary conditions (such as Ground or boundary Terminal) at the interface with the air or dielectric. This model serves as an example of the second approach.'",
+      "evidence_inferred": "理想导体内部静电场为零（E = -∇V = 0），因此仅需在导体表面定义等势边界即可完整描述静电场边值问题，导体域内部的自由度是冗余的",
+      "implication": "建模时创建 Metal 域选择（Domain 2,4,5,6），在 Electrostatics 物理场的 Domain Selection 中使用其补集（Complement -> Insulators），然后对金属表面分别施加 Ground 和 Terminal（Voltage type）边界条件",
+      "confidence": "high",
+      "applicability_condition": "所有静电/静电场建模中的理想导体（Perfect Conductor）区域",
+      "not_applicable_when": [
+        "当需要分析导体内部的涡流（eddy current）或焦耳热时，必须使用 Magnetic Fields 或 AC/DC 中的其他接口",
+        "当导体为非理想材料（有限电导率）且需要考虑电压降或 RC 时间常数时，应使用 Electric Currents 接口并在导体域内求解"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "模型中有大量薄金属电极且需同时考虑结构传热",
+          "suggestion": "保留电极域但使用 Terminal 域特征（Terminal domain feature）替代边界条件，使用 Electric Currents 接口（非 Electrostatics）以兼容焦耳热耦合"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "BC_selection"
+    },
+    {
+      "factor": "Terminal 边界类型选择：Voltage vs Charge vs Circuit",
+      "judgment": "本模型使用 Terminal 边界条件的 Voltage 类型（V0 = 1V），这是电容计算的标准配置。Terminal 边界条件在 COMSOL Electrostatics 中提供三种主要类型：(1) Voltage——固定电压 V=V0，直接设置电极电势，适用于已知电压源的电容分析，简单直接且收敛性最好；(2) Charge——固定总电荷 Q=Q0（或等价的电通量积分），系统自动计算达到该电荷量所需的电势，适用于悬空电极（floating potential）或未知电势但已知总电荷的场景；(3) Circuit——耦合外部电路（SPICE网表或电路元件），电压由电路方程决定，适用于电容接入 RLC 网络的瞬态分析。在 capacitor_dc 案例中，外加电压明确为 1V，因此 Voltage 类型是最合理的选择。关键细节：Terminal 计算的是 Maxwell 电容矩阵元素（对两端口系统为 C11 和 C12，其中 C11 为自电容），节点间电容（two-terminal capacitance）公式为 C = C11*C22/(C11+C22)，但若另一极板为 Ground（0V），则 es.C11 即为所求电容（约 43 pF）。此外，Terminal 边界条件会自动对整组表面施加系统级约束（所有施加同一 Terminal 的表面等势，总电流代数和为零），这是单个 Ground 或 ElectricPotential 边界条件所不具备的矩阵计算能力。",
+      "evidence_original": "COMSOL AC/DC Module User's Guide, Terminal 边界条件文档：支持 Voltage / Charge / Circuit 三种类型，自动计算 Maxwell 电容矩阵",
+      "evidence_inferred": "Terminal 的内部实现基于静电能量法（We = 0.5*C*V^2），通过对表面电势和感应电荷的全局关系积分得到电容矩阵；该方法的精度与网格分辨率直接相关",
+      "implication": "在 Electrostatics 中添加 Terminal 边界节点，选择 Terminal（电压端）表面，类型设为 Voltage，V0 = 1V；将对面设为 Ground 边界；后处理中使用 Global Evaluation 计算 es.C11 获取电容值",
+      "confidence": "high",
+      "applicability_condition": "所有需要定量计算电容、电容矩阵或端口参数的静电/静电场模型",
+      "not_applicable_when": [
+        "当需要模拟浮空电极（无电压源连接、仅由感应电荷决定电位）时，应使用 Floating Potential 边界或 Terminal Charge 类型",
+        "当模拟的并非理想电容而是具有有损介质的泄漏阻抗时，需使用 Electric Currents 配合 Terminal Circuit 类型"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要模拟电容器与外部 RLC 电路的瞬态响应",
+          "suggestion": "使用 Terminal 的 Circuit 类型，并在模型中添加 Electrical Circuit 接口（ec），绘制 RLC 电路网表，通过 ec 节点的 Terminal 连接实现场-路耦合"
+        },
+        {
+          "scenario": "未知电极电荷量但已知初始电势为 0V 的悬浮金属片（如 MEMS 中的 floating gate）",
+          "suggestion": "使用 Terminal Charge 类型（Charge type）并设置初始值 Q=0，系统自动计算平衡浮空电位"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "BC_selection"
+    },
+    {
+      "factor": "空气域截断尺寸对边缘场（Fringing Field）计算精度的影响",
+      "judgment": "电容器的边缘电场在理论上延伸至无穷远（衰减速度与距离的立方成反比，E ~ 1/r^3），因此有限空气域的截断尺寸直接决定计算精度。本模型采用半径 20 cm、高度 20 cm 的圆柱形空气域（极板半径 10 cm、距空气域边界约 10 cm = 1 倍极板半径），这是一个经验的折中选择。判断准则：(1) 当空气域半径 >= 2 倍极板半径时，边缘场能量捕获率 > 95%，电容误差 < 2%——建议精密分析时采用该标准；(2) 当空气域半径约为 1 倍极板半径时（本模型），边缘场能量捕获率约 85%-90%，电容误差在 5%-10% 范围内，适用于演示和初步设计；(3) 当空气域半径 < 0.5 倍极板半径时，边缘场被严重截断，电容值偏低可达 20% 以上。验证方法：只需将空气域尺寸加倍（如半径 40 cm），若电容变化 < 1%，则认为截断误差可忽略。关键物理 Insight：边缘场对电容的贡献来源于极板边缘外部区域的电场储能，这部分能量在极板间距越小、极板越薄时占比越大（即理想无穷大平行板假设误差越大）。对于本模型极板间距 5 mm + 介质厚度 4 cm = 4.5 cm 的分离距离，板间距较大，边缘场占总电容的比例有限（约 5%-8%），但若要精确到 1% 以内仍需要足够大的空气域。",
+      "evidence_original": "COMSOL Application Library capacitor_dc 文档 Page 2: 'The size of this air volume truncates the modeling space. In actuality, the fringing electric fields extend to infinity, but drop off in proportion to the inverse cube of the distance. Here, it is assumed that the air volume is large enough to accurately capture the fringing fields; this could be checked by increasing the air volume size and comparing the results.'",
+      "evidence_inferred": "极板边缘的电场奇异性（锐利边缘处 E → ∞ 的数学近似）在有限空气域中被截断，损失的场能量对应于电容的低估；网格在极板边缘的密度决定了该处电场梯度的解析度",
+      "implication": "空气域尺寸对电容结果的精度有直接影响，建议在模型验证阶段做空气域尺寸的收敛性测试（例如尺寸加倍法）；若计算资源充裕，空气域应至少取 2 倍极板尺寸以确保边缘场误差 < 2%",
+      "confidence": "high",
+      "applicability_condition": "所有涉及开放边界（open boundary）的电磁场模型，特别是包含边缘效应（fringing effect）的静电/静磁问题",
+      "not_applicable_when": [
+        "当使用 Infinite Element Domain（无限元域）或 Perfectly Matched Layer（PML）技术截断开放边界时，空气域尺寸可以大幅缩小（通常只需 0.5-1 倍特征尺寸）",
+        "当问题为严格的封闭边界（如完全屏蔽的电容器）时，无需额外空气域"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "需要高精度电容值且不希望增大域尺寸",
+          "suggestion": "使用 Infinite Element Domain 包裹空气域外表面：在空气域外层添加一个球壳/柱壳域，设置为 Infinite Element Domain（映射拉伸坐标），可在不增加大量网格的情况下有效模拟无穷远边界"
+        },
+        {
+          "scenario": "计算资源有限且只需粗略电容值",
+          "suggestion": "将空气域尺寸设为极板半径 + 极板间距的 1-2 倍即可获得工程估算精度（误差 10%-20%），同时通过粗网格进一步节省计算量"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "geometry_setup"
+    },
+    {
+      "factor": "Terminal 与 Ground 边界配对：静电电容两端口系统的电势参考",
+      "judgment": "在平行板电容器中，一对相对的电极构成一个两端口静电系统：一个电极接 Terminal（V = V0 = 1V），另一个接 Ground（V = 0V）。Terminal 和 Ground 不能交换功能——Terminal 专门用于电容矩阵计算，Ground 提供电势参考零点。关于配对的关键点：(1) 两端口电容公式 C = es.C11 当且仅当另一电极接 Ground（V=0）——若对端悬空或接不同电位，es.C11 代表的是自电容（self-capacitance），而非极间电容（mutual capacitance）；(2) Terminal 边界条件内置'电流守恒'约束：所有施加同一 Terminal 编号的表面被视为同一电学节点（表面之间等势），这对多面电极尤为重要——本模型中上极板包含盘面和引线两个面（或四个面），Terminal 自动保证它们等势；(3) Ground 边界在 Electrostatics 中强制 V=0，但并不自动计算电荷或电容——如果需要计算另一端口对地的自电容，需在其上也施加 Terminal（第二 Terminal）并设置 V=0 或使用 Charge 类型；(4) 本模型中 Ground 边界选择的是下极板的盘面和引线表面（Domain 2&5 的相邻边界），Terminal 选择上极板的盘面和引线表面（Domain 4&6 的相邻边界）——这种上下对应的配对保证了电容计算的物理一致性。一个容易忽视的细节：Terminal 和 Ground 边界不需要在材料属性上区分——它们只是电势的边界条件，与电极的材料（无论是铜、铝还是理想导体）无关，因为电极域已经从求解域中排除了。",
+      "evidence_original": "COMSOL Application Library capacitor_dc 建模说明：选择 Domain 2&5 的相邻边界为 Ground，Domain 4&6 的相邻边界为 Terminal（Voltage, 1V）",
+      "evidence_inferred": "静电系统的能量 W_e = 0.5*C*V^2 是该系统电容的定义基础；Terminal 边界通过系统能量法提取电容，因此必须有一个明确的参考零势面（Ground），且两端口间电压必须确定",
+      "implication": "在模型中必须明确配对一个 Terminal（设定电压）和一个 Ground（设定参考零电势）；若使用多 Terminal 模型，应确保其中一个 Terminal 指定为 Ground 电位（V=0）以形成完整回路",
+      "confidence": "high",
+      "applicability_condition": "所有两端口或多端口静电电容系统的建模",
+      "not_applicable_when": [
+        "当使用 Electric Potential 边界条件而非 Terminal 时，无需配对——但 Electric Potential 不自动计算电容矩阵，需要手动后处理积分",
+        "当模型为单电极自电容（如孤立导体球）时，只需一个 Terminal，Ground 可设为无限远处（Infinite Element Domain 或远场边界）"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "多端口电容矩阵（如三线耦合传输线）",
+          "suggestion": "为每个端口分别添加 Terminal 边界，各赋予不同 Terminal 编号（1,2,3），分别扫描各端口电压，后处理时提取完整的 Maxwell 电容矩阵 C_ij"
+        },
+        {
+          "scenario": "悬浮电极（不与任何电路连接）的电容效应",
+          "suggestion": "对该电极施加 Floating Potential 边界条件（默认 V 不固定，浮空等势体），然后使用 Terminal Charge 类型设定已知总电荷（通常为 0 表示浮空）"
+        }
+      ],
+      "criticality": "high",
+      "methodology_tag": "BC_pairing"
+    },
+    {
+      "factor": "Charge Conservation（Default Domain Condition）在多层介质中的行为",
+      "judgment": "Electrostatics 接口的默认域条件是 Charge Conservation（电荷守恒），其核心方程为 ∇·(εε_r ∇V) = 0（无空间电荷密度时即 Laplace 方程）。在包含空气 (ε_r=1) 和石英玻璃 (ε_r=4.2) 两种介质的多介质模型中，Charge Conservation 自动在介质交界面上施加连续性条件：n·(D1-D2) = ρ_s（无自由面电荷时法向电位移连续）。关键点：(1) 多层介质的介电常数跃变（ε_r: 1 -> 4.2）会导致电场强度在介电常数界面处发生分段变化（E_dielectric = E_air * ε_air/ε_dielectric），这是正确的物理行为——不需要在界面添加任何额外条件；(2) 该模型中介质域（Domain 3, 石英玻璃）和空气域（Domain 1）共同组成'Insulators'选择集，Charge Conservation 自动应用于所有绝缘域，无需分区设置；(3) 如果存在自由面电荷密度（如驻极体薄膜上的固定电荷），需要在界面处添加 Surface Charge Density 边界条件；(4) 如果介质为各向异性材料（如液晶、铁电体），应在 Charge Conservation 中设置 permittivity_model 为 'anisotropic' 并填入完整的 3x3 介电常数张量。",
+      "evidence_original": "COMSOL Multiphysics Reference Manual: Electrostatics 接口中 Charge Conservation 为默认域条件，方程 -∇·(ε0εr∇V) = 0",
+      "evidence_inferred": "介质交界面的电场折射（Snell's law for electric field lines: tan(θ1)/tan(θ2) = ε_r1/ε_r2）由 Charge Conservation 的连续性条件自动满足，无需用户干预",
+      "implication": "只需在 Electrostatics 中设置整体域选择为 'Insulators'，添加对应材料（Air 和 Glass quartz），Charge Conservation 自动处理域内和界面上的电场求解。无需在介质界面手动添加任何 BC",
+      "confidence": "high",
+      "applicability_condition": "所有 Electrostatics 接口中的无源介质（无自由电荷）模型",
+      "not_applicable_when": [
+        "当介质中含有固定空间电荷（Space Charge Density 不为零，如驻极体、电晕充电的聚合物）时，需要在 Charge Conservation 中设置 rho = ρ_v",
+        "当介质为非线性（铁电体 P-E 滞回曲线）时，需使用特殊材料模型代替标准的 Charge Conservation"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "介质中含有极化梯度（gradient in polarization，如功能梯度材料 FGM）",
+          "suggestion": "在 Charge Conservation 中启用 Polarization 输入场，或使用 Domain ODE 设置空间变化的剩余极化向量 P(r)"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "domain_condition_default"
+    },
+    {
+      "factor": "初始值（Initial Values）在静电稳态求解中的角色与缺省配置",
+      "judgment": "Electrostatics 的 Initial Values（初始值）节点在 Stationary 稳态求解中的角色常被低估。理论上，对于线性静电问题（Laplace/Poisson 方程），稳态求解器直接从 V=0 开始 Newton 迭代即可收敛到唯一解，无需好的初始猜测。但实际使用中 Initial Values 仍有两项重要功能：(1) 非线性介质（场致介电常数变化、铁电材料）需要合理的初始值以保证 Newton 迭代收敛到正确的物理分支——此时 Initial Values 的 V 设为预估的平均场强乘以特征长度是好的实践；(2) 包含 Terminal Circuit 耦合时，电路-场耦合方程组的初始迭代需要合理的起始点；(3) 瞬态研究（Time Dependent）中 Initial Values 直接决定 t=0 时刻的场分布。在本模型的简单线性情况下（线性介质、固定电压），保持默认 V=0 即可。一个常见误区是：在电极表面（Terminal/Ground 施加面）额外设置 Initial Values——这是不必要的，因为 Terminal/Ground 是 Dirichlet 强约束，会直接覆盖 Initial Values 在该边界上的值。",
+      "evidence_original": "COMSOL Multiphysics Reference Manual: Initial Values 为所有物理学接口的默认节点，Stationary 求解器中使用初始值作为 Newton 迭代的起始猜测",
+      "evidence_inferred": "对于纯线性问题，初始值不影响最终解（解唯一），但影响 Newton 迭代步数（收敛速度）；仅在非线性问题中初始值影响收敛性和解分支选择",
+      "implication": "保持 Initial Values 默认 V=0，无需手动修改；仅在引入非线性材料（如铁电体）或强介电常数对比（ε_r 比值 > 1000）时考虑设置合理的初始值以改善收敛",
+      "confidence": "medium",
+      "applicability_condition": "所有静电线性问题；部分适用范围于微弱的非线性（如电致伸缩）",
+      "not_applicable_when": [
+        "当模型中包含 Terminal Circuit 类型（耦合外部电路）且外部电路含非线性元件时，可能需要设置非零的 Initial Values",
+        "当介质存在极强非线性（如铁电体的双稳极化翻转）时，初始值直接决定到达极化正分支还是负分支"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "铁电电容器极化翻转模拟",
+          "suggestion": "在上极板 Terminal 处设置 Initial Values V = 极性翻转电压的一半，以确保求解从正确的极化分支开始"
+        }
+      ],
+      "criticality": "low",
+      "methodology_tag": "solver_setup"
+    },
+    {
+      "factor": "网格策略：极板边缘的局部加密与空气域整体网格密度的平衡",
+      "judgment": "电容器的电容计算精度对网格密度的敏感性呈现明显的空间非均匀性：极板边缘区域的电场奇异性（几何锐边界导致 E → ∞ 的数学近似）是主要误差来源。正确的网格策略如下：(1) 极板边缘局部加密——在金属电极的圆周边缘和引线连接处的曲率较大区域，最大单元尺寸应 <= 板间距的 1/10（本模型中板间距约 5 mm + 4 cm 介质，边缘网格应 <= 0.5 mm）；(2) 介质内部（Domain 3）电场均匀，网格密度可以较粗——但沿厚度方向至少 2 层单元以解析电势的变化；(3) 空气域远离极板的区域电场衰减迅速（~1/r^3），网格可以逐渐变粗（使用自由四面体网格的渐变尺寸控制）；(4) 对于直径 20 cm、高 20 cm 的空气圆柱，可使用 Free Tetrahedral 配合尺寸控制（Size 节点），设置最小单元尺寸（Minimum element size）在边缘区域、最大单元尺寸（Maximum element size）在远场区域。本模型直接使用默认'Normal'级别网格也能得到 43 pF 左右的结果，说明问题本身对网格不甚敏感。但若追求 1% 以内的精度，仍需进行网格收敛性验证——在两倍细化下电容值变化 < 1% 时认为网格收敛。一个常见的误解是认为电容对网格不敏感——实际上对于具有尖锐边缘的薄电极，边缘区域的网格密度直接影响电容值 5%-15%（取决于电极厚度与板间距之比）。",
+      "evidence_original": "COMSOL Application Library capacitor_dc 建模说明 Page 13: Mesh 1 直接使用 Build All（默认网格），未做自定义加密",
+      "evidence_inferred": "默认网格在极板边缘的密度对于 43 pF 的粗估值是足够的（演示目的）；但边缘场能量占比约 5%-8%，若该能量计算不准，其误差直接传导至电容值——这是默认网格最主要的系统误差来源",
+      "implication": "建议在极板边缘和引线连接处添加 Size 节点（Attributes > Size），设置最大单元尺寸为板间距的 1/10 到 1/5；做网格收敛性测试（逐步细化直到电容变化 < 1%）。对于高精度需求，推荐使用边界层网格于极板表面附近的空气/介质区域",
+      "confidence": "medium",
+      "applicability_condition": "所有包含锐利边缘电极的电容/静电场计算",
+      "not_applicable_when": [
+        "当电极厚度远大于板间距（例如厚金属块作为极板）时，边缘奇异性减弱，网格敏感性下降",
+        "当使用边界元法（BEM）代替有限元法（FEM）时，网格只需在电极表面上划分，不存在域内网格的取舍问题"
+      ],
+      "alternative_suggestions": [
+        {
+          "scenario": "极板非常薄（厚度 << 板间距）导致锐利边缘效应突出",
+          "suggestion": "在极板边缘添加局部加密网格（Size > Custom, Maximum element size = 极板厚度的 2-3 倍）；若使用扫掠网格（Swept），在极板厚度方向至少 4 层单元"
+        },
+        {
+          "scenario": "计算资源极其有限（仅演示目的）",
+          "suggestion": "使用默认 Free Tetrahedral 网格（Normal 级别），可得到 10%-15% 精度的电容估计，对于教学演示已足够"
+        }
+      ],
+      "criticality": "medium",
+      "methodology_tag": "mesh_quality"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "es",
+        "comsol_interface": "Electrostatics",
+        "domain": "insulators_air_and_dielectric",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Ground",
+            "selection": "bottom_electrode_boundaries (adjacent boundaries of domains 2&5)",
+            "parameters": {
+              "potential": "0[V]"
+            }
+          },
+          {
+            "feature_name": "Terminal",
+            "selection": "top_electrode_boundaries (adjacent boundaries of domains 4&6)",
+            "parameters": {
+              "terminal_type": "Voltage",
+              "V0": "1[V]",
+              "terminal_name": "1",
+              "terminal_specification": "User defined"
+            }
+          },
+          {
+            "feature_name": "Initial Values",
+            "selection": "insulators_domain",
+            "parameters": {
+              "V": "0[V]"
+            }
+          }
+        ],
+        "domain_conditions": [
+          {
+            "feature_name": "Charge Conservation",
+            "selection": "insulators_domain (domains 1&3)",
+            "parameters": {
+              "permittivity_model": "relative",
+              "epsilon_r_user": "material_based (Air: epsilon_r=1, Glass quartz: epsilon_r=4.2)",
+              "sigmaD": "0[S/m]"
+            }
+          }
+        ]
+      }
+    ],
+    "couplings": [],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver": {
+        "type": "direct_MUMPS",
+        "linear_system_solver": "MUMPS",
+        "relative_tolerance": "0.001",
+        "parametric_sweep": {
+          "parameter_name": "none (single stationary study step with V0=1V)",
+          "notes": "本案例为单次仿真，无需参数扫描。如需计算 C-V 曲线（电容随电压变化），可对 V0 做 Parametric Sweep"
+        }
+      },
+      "mesh": {
+        "overall_mesh": {
+          "element_type": "free_tetrahedral",
+          "size": "normal (default)",
+          "custom_refinement_at_electrode_edges": "recommended for high accuracy"
+        },
+        "special_features": {
+          "boundary_layers_at_electrode_surfaces": "optional (improves field gradient resolution)",
+          "recommended_max_element_at_edges": "0.5[mm] (1/10 of plate separation)"
+        }
+      }
+    }
+  },
+  "key_parameters": {
+    "geometry": {
+      "air_cylinder_radius": "20[cm]",
+      "air_cylinder_height": "20[cm]",
+      "dielectric_disk_radius": "10[cm]",
+      "dielectric_disk_height": "4[cm]",
+      "dielectric_disk_position_z": "8[cm]",
+      "metal_plate_thickness": "5[mm] (layers on top and bottom of dielectric disk)",
+      "lead_radius": "0.75[cm]",
+      "lead_height": "8[cm]",
+      "lead_bottom_z": "0[cm]",
+      "lead_top_z": "12[cm]",
+      "effective_electrode_area": "~78.5[cm^2] (pi * 5^2, accounting for 5mm plate half-radius)",
+      "plate_separation": "4.5[cm] (dielectric height 4cm + 2*0.25cm half-thickness of plates)"
+    },
+    "materials": {
+      "air": {
+        "epsilon_r": "1.0",
+        "conductivity": "0[S/m]"
+      },
+      "glass_quartz": {
+        "epsilon_r": "4.2",
+        "conductivity": "0[S/m]",
+        "density": "2200[kg/m^3]"
+      }
+    },
+    "electrical": {
+      "applied_voltage": "1[V]",
+      "expected_capacitance_parallel_plate_approx": "C = epsilon0 * epsilon_r_dielectric * A / d = 8.854e-12 * 4.2 * 0.00785 / 0.045 = ~6.5[pF] (without fringing, simplified)",
+      "expected_capacitance_full_model_with_fringing": "~43[pF] (COMSOL result)"
+    }
+  },
+  "results_summary": {
+    "primary_output": "es.C11 Maxwell capacitance: approximately 43[pF]",
+    "secondary_outputs": [
+      "Electric field norm (es.normE) 3D slice plot showing uniform field between plates and fringing fields at edges",
+      "Electric potential contour plot on a mid-plane cut (2D Contour showing equipotential lines from 0V to 1V)",
+      "Arrow volume plot of electric field direction and magnitude",
+      "Surface plot of metal electrode geometry (visualization only, not based on field variable)"
+    ],
+    "expected_behaviors": [
+      "电场在平行板之间的介质内相对均匀，电场线近似平行",
+      "极板边缘存在明显的边缘场（fringing field），电场线从极板边缘向外弯曲至空气域",
+      "在极板正中间（z=10 cm 处）存在等势面 V=0.5V（对称面）",
+      "电容值约 43 pF，远大于平行板近似公式估计值（~6.5 pF），因为边缘场贡献了大量额外电容",
+      "引线上的电场强度远低于极板间的电场强度（引线表面积小，电场辐射弱）",
+      "远离电容器的空气域中电场强度衰减迅速（~1/r^3）"
+    ],
+    "validation_metrics": [
+      "解析平行板电容公式验证：epsilon0*epsilon_r*A/d 给出理想的均匀场电容值，仿真值应大于该值（包含边缘场）",
+      "对称性验证：中平面（z=10 cm）的等势面 V=0.5V 应平整（与极板平行），偏离程度反映几何不对称性",
+      "边缘场贡献占比：C_sim / C_parallel_plate - 1 约为 5%-15%（取决于极板间距和面积比）",
+      "网格收敛性验证：网格细化后电容值变化 < 1%",
+      "空气域尺寸验证：域尺寸加倍后电容变化 < 2%"
+    ],
+    "common_failure_modes": [
+      "电容计算结果异常小（如 < 10 pF）：可能是 Terminal/Ground 未正确施加，或 Charge Conservation 的域选择错误导致介电常数未正确分配",
+      "电容计算结果异常大（如 > 100 pF）：可能是空气域尺寸过小导致边界过于接近极板，边缘场被约束在过小空间内形成人为的高电场储能",
+      "求解器提示'未找到解（No solution found）'：通常由网格严重畸变（极少发生在此类线性问题中）或材料参数错误（如 epsilon_r 设为负数）导致",
+      "电场云图显示极板内部有电场穿透：可能忘了将金属域从 Electrostatics 选择中排除——金属内部应为 V=常数、E=0",
+      "es.C11 的 Global Evaluation 结果为 0：Terminal 边界条件未添加到正确的边界，或者未使用 Terminal 边界而是使用了 ElectricPotential 边界"
+    ]
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "任意平行板电容器/电容传感器设计（压力传感器、湿度传感器、位移传感器）",
+      "多层介质电容结构（MIM 电容、MOS 电容、铁电电容）",
+      "需考虑边缘效应的精密电容标准具（capacitance standard）",
+      "RF 微带线/共面波导的等效电容提取（准静态近似）",
+      "电容式液位/材料介电常数测量探头"
+    ],
+    "similar_cases": [
+      "electrostatic_cantilever_001 (同类 Electrostatics + MEMS 结构，但含耦合和变形)",
+      "planar_pcb_coil_001 (AC/DC 模块中的电感/电容寄生参数提取)",
+      "induction_heating_001 (同一 AC/DC 模块家族但涉及电磁感应热)"
+    ],
+    "domain_extension_notes": "本案例的 Terminal/Ground 边界配对和电容计算方法是所有静电电容仿真的基础模板。方法论可推广至：(1) Electric Currents 接口中的阻抗/导纳计算（使用 Terminal 的 AC 类型）；(2) 多端口寄生参数提取（使用多个 Terminal 配合不同电压激励模式）；(3) 静电场-结构力耦合 MEMS 开关的初始场分析（本案例的纯静电分析是耦合分析的起点）"
+  }
+}

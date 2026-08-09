@@ -313,5 +313,128 @@
       "2D 轴对称无法捕捉 3D 非对称效应",
       "未考虑血流灌注的细节差异"
     ]
+  },
+
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "es",
+        "comsol_interface": "Electrostatics",
+        "domain": "electromagnetic",
+        "sub_domain": "electrostatics",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "ElectricPotential",
+            "type": "boundary",
+            "label_cn": "探针电势",
+            "parameters": {
+              "V0": {
+                "expression": "1[V]",
+                "source": "user_specified",
+                "evidence": "探针电极施加 1V 电压",
+                "confidence": "high"
+              }
+            },
+            "rationale": "探针电极施加电压以产生静电场"
+          },
+          {
+            "feature_name": "Ground",
+            "type": "boundary",
+            "label_cn": "接地",
+            "parameters": {},
+            "rationale": "外壁接地，定义零电势参考"
+          },
+          {
+            "feature_name": "PeriodicCondition",
+            "type": "boundary",
+            "label_cn": "周期条件",
+            "parameters": {},
+            "rationale": "对称/周期边界条件，缩减计算域"
+          }
+        ]
+      },
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransfer",
+        "domain": "heat_transfer",
+        "sub_domain": "bioheat_transfer",
+        "equation_form": "TimeDependent",
+        "boundary_conditions": [
+          {
+            "feature_name": "TemperatureBoundary",
+            "type": "boundary",
+            "label_cn": "温度边界",
+            "parameters": {
+              "T0": {
+                "expression": "37[degC]",
+                "source": "user_specified",
+                "evidence": "深层组织温度等于核心体温",
+                "confidence": "high"
+              }
+            },
+            "rationale": "深层组织边界固定为体温 37°C"
+          },
+          {
+            "feature_name": "HeatFluxBoundary",
+            "type": "boundary",
+            "label_cn": "热通量边界",
+            "parameters": {
+              "convective_heat_transfer_coefficient": {
+                "expression": "10[W/(m^2*K)]",
+                "source": "agent_inferred",
+                "evidence": "皮肤表面自然对流系数典型值",
+                "confidence": "medium"
+              },
+              "external_temperature": {
+                "expression": "25[degC]",
+                "source": "agent_inferred",
+                "evidence": "室温环境 25°C",
+                "confidence": "medium"
+              }
+            },
+            "rationale": "皮肤表面与环境的自然对流散热"
+          },
+          {
+            "feature_name": "InitialValues",
+            "type": "domain",
+            "label_cn": "初始温度",
+            "parameters": {
+              "T": {
+                "expression": "37[degC]",
+                "source": "user_specified",
+                "evidence": "初始组织温度等于体温",
+                "confidence": "high"
+              }
+            },
+            "rationale": "全身初始温度 37°C"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "from_tag": "es",
+        "to_tag": "ht",
+        "coupling_type": "electromagnetic_heating",
+        "direction": "one_way",
+        "rationale": "电场焦耳热作为热源驱动温度场，es 稳态后 ht 瞬态"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "time_dependent",
+      "solver_sequence_hints": [
+        {
+          "step_type": "stationary",
+          "physics_tags": ["es"],
+          "description": "先求解稳态电场分布（Electrostatics）"
+        },
+        {
+          "step_type": "time_dependent",
+          "physics_tags": ["ht"],
+          "description": "再求解瞬态生物传热"
+        }
+      ]
+    }
   }
 }

@@ -1,0 +1,318 @@
+{
+  "case_id": "microchannel_heat_sink_001",
+  "source": {
+    "application_library_path": "Heat_Transfer_Module/Power_Electronics_and_Electronic_Cooling/microchannel_heat_sink",
+    "pdf_document": "docs/heat_transfer/microchannel_heat_sink/models.heat.microchannel_heat_sink.pdf",
+    "reference": "COMSOL Application Library 6.1 — Heat Transfer Module: Microchannel Heat Sink. Also available as Step-by-Step guide at https://www.comsol.com/model/download/35679/microchannel_heatsink_sbs.pdf"
+  },
+  "scene_tags": {
+    "physics_domain": "heat_transfer",
+    "sub_domain": "conjugate_heat_transfer",
+    "coupling": "nonisothermal_flow",
+    "geometry_type": "3D_microchannel_heat_sink",
+    "dimension": "3D",
+    "study_type": "stationary",
+    "application": "microchannel_heat_sink_cooling"
+  },
+
+  "expert_judgments": [
+    {
+      "factor": "physics_interface_selection_microchannel",
+      "judgment": "微通道散热器必须使用 Nonisothermal Flow 多物理场接口（而非分别添加 Laminar Flow + Heat Transfer in Solids and Fluids），因为 Nonisothermal Flow 自动耦合流体动量、能量方程和温度依赖物性，且内置弱可压缩流假设（density variation via pressure work 和 viscous dissipation），适用于微尺度通道中温度场显著影响流动的场景",
+      "evidence_original": "模型使用 Nonisothermal Flow 多物理场耦合接口，同时激活 Laminar Flow (spf) 和 Heat Transfer in Solids and Fluids (ht)，由 Nonisothermal Flow 多物理场节点自动处理耦合项",
+      "evidence_inferred": "微通道 hydraulic diameter ~200um、Re~100 属于层流，但壁面热通量大会导致流体温度显著升高（黏度降低、速度分布改变），因此不可忽略温度-流动耦合。使用非等温流接口比手动耦合更可靠",
+      "implication": "physics_interface: Nonisothermal Flow (nitf) 多物理场节点，内含 spf（Laminar Flow）和 ht（Heat Transfer in Solids and Fluids）子接口。不推荐分别添加后再手动加 Multiphysics 耦合节点",
+      "confidence": "high",
+      "applicability_condition": "流道尺度微小（Dh < 1mm）且壁面热通量大，流体物性随温度显著变化",
+      "not_applicable_when": [
+        "流体等温或温度变化对物性影响可忽略（∆T < 10K 且无相变）",
+        "纯固体传热问题（无流体域）",
+        "流动为可压缩高速流（Ma > 0.3，需使用 Turbulent Flow 或 High Mach Number Flow）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "温度变化小、物性可视为常数", "suggestion": "使用 Laminar Flow (spf) + Heat Transfer in Solids and Fluids (ht) 分别添加，通过 Conjugate Heat Transfer 多物理场节点耦合，计算稳定性更好"},
+        {"scenario": "湍流微通道（Re > 2300）", "suggestion": "使用 Nonisothermal Turbulent Flow (nitf) 接口，选择 k-epsilon 或 k-omega 湍流模型"},
+        {"scenario": "需考虑微尺度稀薄效应（Kn > 0.01）", "suggestion": "使用 Slip Boundary Condition 替代 No-Slip Wall，或使用 Free Molecular Flow 接口"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "physics_interface_selection"
+    },
+    {
+      "factor": "heat_source_density_vs_total_power",
+      "judgment": "当热源以功率密度（W/m^3）给出时，必须使用 Heat Source 节点的 Q0（体热源密度）模式，不可使用 Heat Rate（总功率 P0）模式。该案例中 5 W/cm^3 = 5e6 W/m^3 直接输入 Q0",
+      "evidence_original": "模型指令：在 Heat Source 节点选择域级 Heat Source，Q0 字段输入 5[W/cm^3] 或等价表达式。热源域为陶瓷加热块（ceramic heater）域",
+      "evidence_inferred": "Q0 模式直接对应功率密度输入（W/m^3），与问题的材料属性匹配。若误用 Heat Rate 模式（P0=总功率），需要人为计算域体积后再反推总功率，增加出错环节。且当功率密度均匀时 Q0 更直接",
+      "implication": "boundary_type: Heat Source (domain), mode=Q0 (Volume heat source), Q0=5[W/cm^3], selection=ceramic heater domain",
+      "confidence": "high",
+      "applicability_condition": "已知热源功率密度（W/m^3 或 W/cm^3），且热源域体积已知或由几何确定",
+      "not_applicable_when": [
+        "已知总功率 P0 而非功率密度",
+        "热源为面热源（薄膜加热器），应使用 Boundary Heat Source 或 Heat Flux",
+        "功率密度在空间上不均匀（需要使用函数 Q0(x,y,z)）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "已知总功率 P0（W）", "suggestion": "使用 Heat Source 的 Heat Rate 模式，输入 P0 值，COMSOL 自动除以域体积"},
+        {"scenario": "已知面热流密度 q0（W/m^2）", "suggestion": "使用 Boundary Heat Source 或 Heat Flux，指定 q0"},
+        {"scenario": "功率密度空间分布非均匀", "suggestion": "在 Q0 字段输入自定义表达式，如 Q0 = 5e6[W/m^3]*(1 - (x/L)^2)"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "domain_source_definition"
+    },
+    {
+      "factor": "thermal_contact_cmy_correlation",
+      "judgment": "微通道散热器与热源之间的接触热阻应使用 Thermal Contact 的 Cooper-Mikic-Yovanovich (CMY) 关联式，而非等效薄阻层模式。CMY 关联式基于接触压力 p_contact、表面粗糙度 Rq 和微硬度 Hc 计算接触热阻，物理基础更充分，适用于装配体接触面的精确热分析",
+      "evidence_original": "模型文档明确使用 CMY Correlation Thermal Contact 模型，需提供接触压力、表面粗糙度（RMS）、平均斜率及微硬度参数。对比场景：CMY 关联式 vs 等效薄阻层 vs 理想接触",
+      "evidence_inferred": "等效薄阻层模式需要已知间隙厚度和间隙材料导热系数，但实际接触中真实接触面积远小于表观面积（约 1-5%），间隙内充填空气的等效热阻远大于显式几何间隙。CMY 关联式从接触力学出发，更准确反映实际情况",
+      "implication": "boundary_type: Thermal Contact, model=Cooper-Mikic-Yovanovich Correlation (CMY), parameters: p_contact=[contact pressure], Rq=[surface roughness], m=[mean slope], Hc=[microhardness]. 需确认接触压力和表面粗糙度值",
+      "confidence": "high",
+      "applicability_condition": "两固体接触面为机械装配（非 bonded），接触压力、表面粗糙度、微硬度已知或可估算",
+      "not_applicable_when": [
+        "两个固体为 bonded（焊接/共晶键合/导热胶），理想接触假设",
+        "间隙厚度和材料精确已知（如已知导热垫厚度和 k 值），可用等效薄阻层",
+        "接触面热阻不是关键路径（整体热阻由其他环节主导）",
+        "接触压力未知且不可估算"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "已知间隙厚度和导热系数", "suggestion": "使用 Thermal Contact 的 Equivalent thin resistive layer 模式，输入 ds 和 k"},
+        {"scenario": "接触压力和粗糙度未知", "suggestion": "先使用等效薄阻层估算（假设 50um 空气间隙），再在 CMY 模式下参数扫描接触压力"},
+        {"scenario": "已知接触热阻值 Rth (m^2*K/W)", "suggestion": "使用 Thermal Contact 的 Equivalent thin resistive layer 模式，直接指定 Thermal resistance 值"},
+        {"scenario": "需要保守设计（忽略接触热阻）", "suggestion": "设置理想接触（不在界面添加任何 Thermal Contact 节点），结果是温升低估"},
+        {"scenario": "需要对比不同表面处理的效果", "suggestion": "参数化扫描表面粗糙度 Rq 和微硬度 Hc，CMY 模式自然支持"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_interface_thermal_contact"
+    },
+    {
+      "factor": "inlet_boundary_microchannel_laminar",
+      "judgment": "微通道入口应使用 Fully Developed Flow（充分发展流）模式指定平均速度，入口 Re~100 属层流区域，抛物线速度分布在入口极短距离内（Le/Dh ~ 0.05*Re ~ 5 倍水力直径，即约 1mm）即可建立。对于通道总长通常 > 10mm 的微通道散热器，充分发展入口假设合理",
+      "evidence_original": "模型在 Laminar Flow 接口的 Inlet 边界选择 Fully Developed Flow 模式，指定 Uav。Re~100 基于入口水力直径~200um 和平均速度",
+      "evidence_inferred": "Fully Developed Flow 入口假设避免对入口段长度的显式建模，可缩短计算域。入口段长度 Le ≈ 0.05*Re*Dh ≈ 0.05*100*200um ≈ 1mm，相比通道总长（典型 10-20mm），入口段占比 < 10%，可接受",
+      "implication": "boundary_type: Inlet (spf), mode=Fully Developed Flow, Uav=U_in（由 Re 和 Dh 计算）",
+      "confidence": "high",
+      "applicability_condition": "直通道入口，Re < 2300（层流），通道总长 L >> Le（入口段长度），通道截面均匀",
+      "not_applicable_when": [
+        "入口段长度占比大（L/Le < 10），需显式建模入口段",
+        "入口几何复杂（突缩/弯头/分叉后直接入口）",
+        "Re > 2300（湍流区域，Fully Developed Flow 模式对湍流入口不适用）",
+        "非圆形/非规则截面通道，充分发展速度分布表达式复杂"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "入口段效应不可忽略", "suggestion": "使用 Velocity 入口并延长入口段几何，或使用 Inlet 的 Velocity 模式指定均匀速度分布"},
+        {"scenario": "入口有泵/风扇", "suggestion": "使用 Mass Flow 入口（已知流量）或 Pressure 入口（已知泵压升）"},
+        {"scenario": "不确定入口发展状态", "suggestion": "做参数扫描：对比 Fully Developed Flow 和实际 Velocity 入口对最高温度的影响，若 <1% 则假设成立"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_inlet"
+    },
+    {
+      "factor": "inflow_outflow_temperature_setup_conjugate",
+      "judgment": "共轭传热中，ht 接口的流体入口必须设置 Inflow 节点（指定流入温度 Tin），出口设置 Outflow 节点（热量对流流出），此设置独立于 spf 接口的 Inlet/Outlet，不可遗漏或合并",
+      "evidence_original": "模型 ht 接口分别设置 Inflow（在入口边界，Tustr=Tin）和 Outflow（在出口边界），而 spf 接口独立设置 Inlet/Outlet",
+      "evidence_inferred": "Inflow 节点指定流体进入热计算域时的温度（Dirichlet 边界条件），Outflow 节点施加对流主导的热通量条件（n·(k∇T)=0，热量靠对流带走）。两者缺一不可，且不能与 spf 的 Inlet/Outlet 混淆——spf 控制流动，ht 控制热边界",
+      "implication": "boundary_type: Inflow (ht), Tustr=Tin (入口温度); Outflow (ht), 默认设置。与 spf 的 Inlet/Outlet 分别设置，互不替代",
+      "confidence": "high",
+      "applicability_condition": "共轭传热中涉及流体入口/出口的热边界条件设置",
+      "not_applicable_when": [
+        "纯固体传热（无流体域）",
+        "入口温度与参考/初始温度相同（可省略 Inflow，效果等效）",
+        "使用 Open Boundary（ht）替代 Inflow+Outflow（适用双向流动）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "入口温度随时间变化", "suggestion": "在 Inflow 的 Tustr 中定义时间函数 T_in(t)，搭配 Time Dependent 研究"},
+        {"scenario": "入口温度非均匀（截面有温度梯度）", "suggestion": "在 Inflow 的 Tustr 输入空间函数，如 Tustr = T0 + dT*(y/H)"},
+        {"scenario": "出口存在回流", "suggestion": "使用 Open Boundary (ht) 替代 Outflow，指定 Tustr 防止回流带入非物理温度"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_coupling_setup"
+    },
+    {
+      "factor": "solid_fluid_interface_automatic_coupling",
+      "judgment": "共轭传热中固体-流体界面的热边界条件由 Conjugate Heat Transfer 多物理场节点自动处理，无需手动设置界面热通量连续或温度连续条件，但需确保固体域和流体域在几何上正确分配到对应物理接口",
+      "evidence_original": "模型通过 Nonisothermal Flow 接口自动创建 Conjugate Heat Transfer 多物理场耦合节点，ht 接口同时包含固体域（散热器铝 + 陶瓷热源）和流体域（微通道内流体），自动在固-流界面施加温度连续（T_solid = T_fluid）和热通量连续（n·(k_s∇T_s - k_f∇T_f) = 0）",
+      "evidence_inferred": "新手常犯错误：在固-流界面手动添加 Heat Flux（试图模拟对流），或忘记将固体域分配给 ht 接口（仅默认选择流体域）。共轭传热接口的核心价值就是自动处理界面条件",
+      "implication": "domain_selection: ht 接口必须同时选中固体域和流体域。spf 接口仅选中流体域。无需在界面添加额外边界条件",
+      "confidence": "high",
+      "applicability_condition": "使用 Conjugate Heat Transfer 或 Nonisothermal Flow 接口时，ht 同时覆盖固体和流体域",
+      "not_applicable_when": [
+        "固体和流体使用两个独立的 ht 接口（手动耦合，需在界面设置 Temperature 或 Heat Flux 连续性）",
+        "界面存在额外物理（热接触电阻、薄层、辐射），需显式添加 Thermal Contact 等边界条件",
+        "固体域使用了不同的传热接口（如 Bioheat Transfer）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需手动控制界面耦合", "suggestion": "分别添加 ht1（固体）和 ht2（流体），在界面设置 Temperature 边界条件（T_solid = T_fluid）确保温度连续"},
+        {"scenario": "界面有接触热阻", "suggestion": "在固体-流体界面添加 Thermal Contact 节点，或在共轭传热界面上覆盖 Thermal Contact"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "physics_setup_automatic"
+    },
+    {
+      "factor": "outlet_boundary_pressure_condition",
+      "judgment": "微通道出口应使用 Outlet 边界条件，设置压力 p=0（相对压力），不可使用 Open Boundary（开放边界）。原因是微通道流动为强制对流，出口流动方向单一（无回流），且出口与下游管道/集流腔连接，压力已知",
+      "evidence_original": "模型在 spf 接口出口边界设置 Outlet，p0=0（相对压力，即出口通大气），未使用 Open Boundary",
+      "evidence_inferred": "Open Boundary 适合出口存在回流或吸入的场景（如 PCB 板通道顶面开放空间），而微通道出口连接到集流腔或下游管道，流动方向确定，使用标准 Outlet 更准确",
+      "implication": "boundary_type: Outlet (spf), p0=0[Pa] (相对压力)，Normal flow 选项通常取消勾选（允许出口截面速度发展）",
+      "confidence": "high",
+      "applicability_condition": "强制对流微通道，出口连接下游管道或集流腔，流动方向单一，无回流可能",
+      "not_applicable_when": [
+        "出口与开放大空间连接，存在回流或双向流动",
+        "出口为对称出口（如模型仅模拟一半通道，对称面使用 Symmetry）",
+        "出口下游有背压（需指定 p0 为目标背压值）"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "出口存在回流/吸入", "suggestion": "使用 Open Boundary（spf + ht）替代 Outlet + Outflow，允许双向流动"},
+        {"scenario": "出口连接已知背压的系统", "suggestion": "Outlet p0 设为背压值（如下游管路压降折算的出口压力）"},
+        {"scenario": "出口为对称面截断", "suggestion": "使用 Symmetry 边界条件（spf + ht）"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "boundary_condition_outlet"
+    }
+  ],
+
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransfer",
+        "domain": "heat_transfer",
+        "sub_domain": "conjugate_heat_transfer",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "HeatSource",
+            "type": "domain",
+            "label_cn": "域热源（体热源密度）",
+            "parameters": {
+              "source_mode": "volume_heat_source",
+              "Q0": {"expression": "5[W/cm^3]", "source": "user_specified", "evidence": "陶瓷热源功率密度 5 W/cm^3", "confidence": "high"}
+            },
+            "rationale": "陶瓷加热块以体积功率密度形式发热，Q0 模式直接对应输入"
+          },
+          {
+            "feature_name": "Inflow",
+            "type": "boundary",
+            "label_cn": "流入温度边界",
+            "parameters": {
+              "Tustr": {"expression": "293.15[K]", "source": "default", "evidence": "入口流体温度（环境温度）", "confidence": "high"}
+            },
+            "rationale": "流体入口温度设定，与 spf 的 Inlet 同一几何边界"
+          },
+          {
+            "feature_name": "Outflow",
+            "type": "boundary",
+            "label_cn": "流出热边界",
+            "parameters": {},
+            "rationale": "允许热量通过对流从出口流出"
+          },
+          {
+            "feature_name": "ThermalContact",
+            "type": "boundary",
+            "label_cn": "热接触（CMY 关联式）",
+            "parameters": {
+              "contact_model": "cooper_mikic_yovanovich",
+              "p_contact": {"expression": "1e5[Pa]", "source": "agent_inferred", "evidence": "典型装配接触压力 0.1-1 MPa，具体值需用户确认", "confidence": "medium"},
+              "Rq_surface": {"expression": "1.6[um]", "source": "agent_inferred", "evidence": "典型机加工表面粗糙度 Rq~1.6um（Ra~1.25um，对应 N7 等级）", "confidence": "medium"},
+              "m_slope": {"expression": "0.1", "source": "default", "evidence": "COMSOL CMY 默认值，m 为粗糙度轮廓平均斜率 ~0.1-0.2", "confidence": "low"},
+              "Hc_microhardness": {"expression": "2e9[Pa]", "source": "agent_inferred", "evidence": "典型铝制散热器微硬度 ~2e9 Pa (Brinell ~200HB), 陶瓷热源微硬度较高", "confidence": "medium"}
+            },
+            "rationale": "散热器铝块与陶瓷热源接触面的 CMY 关联式热接触建模"
+          }
+        ]
+      },
+      {
+        "tag": "spf",
+        "comsol_interface": "LaminarFlow",
+        "domain": "fluid_dynamics",
+        "sub_domain": "nonisothermal_flow",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Inlet",
+            "type": "boundary",
+            "label_cn": "入口（充分发展流）",
+            "mode": {"type": "LaminarInflow", "BoundaryCondition": "LaminarInflow", "source": {"source": "user_specified", "confidence": "high"}},
+            "parameters": {
+              "LaminarInflowOption": {"expression": "Uav", "source": "default", "evidence": "以平均速度 Uav 指定充分发展流", "confidence": "high"},
+              "Uav": {"expression": "U_in", "source": "user_specified", "evidence": "由 Re~100 和通道水力直径~200um 计算所得平均速度", "confidence": "high"}
+            },
+            "rationale": "微通道入口层流充分发展速度分布（COMSOL 6.3 Laminar Inflow 边界，LaminarInflowOption=Uav）"
+          },
+          {
+            "feature_name": "Outlet",
+            "type": "boundary",
+            "label_cn": "出口",
+            "parameters": {
+              "p0": {"expression": "0[Pa]", "source": "default", "evidence": "出口相对压力为零（通大气）", "confidence": "high"}
+            },
+            "rationale": "强制对流出口，压力为零参考"
+          },
+          {
+            "feature_name": "Wall",
+            "type": "boundary",
+            "label_cn": "壁（无滑移）",
+            "mode": {"type": "NoSlip", "source": {"source": "default", "confidence": "high"}},
+            "parameters": {},
+            "rationale": "微通道固壁无滑移条件，所有固体-流体界面适用"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "from_tag": "spf",
+        "to_tag": "ht",
+        "coupling_type": "nonisothermal_flow",
+        "direction": "two_way",
+        "rationale": "Nonisothermal Flow 多物理场双向耦合：流速场影响对流热传递，温度场影响流体密度、黏度、导热系数等物性（弱可压缩流假设）"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver_sequence_hints": [
+        {
+          "step_type": "stationary",
+          "physics_tags": ["spf", "ht"],
+          "description": "Nonisothermal Flow 稳态求解，全耦合或分离式求解器"
+        }
+      ],
+      "solver_recommendation": "建议使用 Fully Coupled 求解器（自动牛顿法），因微尺度通道中流-热双向耦合紧密。若收敛困难，可先求解等温流动（关闭 ht）作为初值，再用该解初始化全耦合求解"
+    }
+  },
+
+  "key_parameters": {
+    "Q0_heat_source": {"description": "陶瓷热源功率密度", "value": "5[W/cm^3]", "unit": "W/cm^3"},
+    "Dh_channel": {"description": "微通道水力直径", "value": "~200[um]", "unit": "um"},
+    "Re_inlet": {"description": "入口雷诺数", "value": "~100", "unit": "1"},
+    "U_in": {"description": "入口平均流速（由 Re 和 Dh 计算）", "value": "U_av", "unit": "m/s"},
+    "Tin": {"description": "入口流体温度", "value": "293.15[K]", "unit": "K"},
+    "k_aluminum": {"description": "铝散热器导热系数", "value": "~200[W/(m*K)]", "unit": "W/(m*K)"},
+    "k_ceramic": {"description": "陶瓷热源导热系数", "value": "~25-30[W/(m*K)]", "unit": "W/(m*K)"},
+    "p_contact": {"description": "接触界面压力", "value": "1e5-1e6[Pa]", "unit": "Pa"},
+    "Rq_surface": {"description": "表面粗糙度 RMS", "value": "1.6[um]", "unit": "um"},
+    "Hc_microhardness": {"description": "材料微硬度", "value": "2e9[Pa]", "unit": "Pa"}
+  },
+
+  "results_summary": {
+    "expected_max_solid_temperature": "取决于接触热阻和流动条件，典型值 330-370 K",
+    "expected_pressure_drop": "微通道 ~200um, Re~100, 压降典型值 10-100 kPa (取决于通道长度和截面)",
+    "key_finding": "微通道散热器在层流条件下可有效带走高热流密度（5 W/cm^3 对应面热流密度可达 10^5 W/m^2 量级）；接触热阻对总体热阻贡献显著（CMY 关联式对比理想接触可差 5-15 K）",
+    "thermal_contact_impact": "CMY 关联式计算接触热阻与接触压力和表面粗糙度强相关，参数敏感性分析是建模的重要部分",
+    "temperature_profile_characteristic": "沿流动方向固体温度逐渐升高，流体温度在入口段快速上升后趋于线性增长（充分发展热区域）"
+  },
+
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "微通道散热器设计与优化",
+      "高功率密度电子器件冷却",
+      "功率模块（IGBT/SiC）液冷散热",
+      "MEMS 微流控芯片热管理",
+      "热接触电阻的 CMY 关联式建模",
+      "共轭传热中非等温流动的耦合设置"
+    ],
+    "similar_cases": [
+      "chip_cooling_001",
+      "circuit_board_forced_3d_001",
+      "heat_sink_conjugate_ht (case #11 from candidates)"
+    ],
+    "requires_cases": []
+  }
+}

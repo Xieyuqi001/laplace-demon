@@ -391,5 +391,108 @@
       "肝脏组织参数不直接适用于皮肤/脂肪等其他组织",
       "单血管简化模型，真实组织微循环更复杂"
     ]
+  },
+
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "ec",
+        "comsol_interface": "ElectricCurrents",
+        "domain": "electromagnetic",
+        "sub_domain": "electric_currents",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "ElectricPotential",
+            "type": "boundary",
+            "label_cn": "电极电势",
+            "parameters": {
+              "V0": {
+                "expression": "22[V]",
+                "source": "user_specified",
+                "evidence": "电极表面施加 22V 电压",
+                "confidence": "high"
+              }
+            },
+            "rationale": "电极表面施加电压产生电场，驱动焦耳热"
+          },
+          {
+            "feature_name": "Ground",
+            "type": "boundary",
+            "label_cn": "接地",
+            "parameters": {},
+            "rationale": "组织外壁接地，完成电路回路"
+          }
+        ]
+      },
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransfer",
+        "domain": "heat_transfer",
+        "sub_domain": "bioheat_transfer",
+        "equation_form": "TimeDependent",
+        "boundary_conditions": [
+          {
+            "feature_name": "TemperatureBoundary",
+            "type": "boundary",
+            "label_cn": "温度边界",
+            "parameters": {
+              "T0": {
+                "expression": "37[degC]",
+                "source": "user_specified",
+                "evidence": "人体核心体温 37°C",
+                "confidence": "high"
+              }
+            },
+            "rationale": "组织外壁和血管壁固定为体温 37°C，模拟体内环境"
+          },
+          {
+            "feature_name": "ThermalInsulation",
+            "type": "boundary",
+            "label_cn": "热绝缘",
+            "parameters": {},
+            "rationale": "内部组织界面默认热通量连续"
+          },
+          {
+            "feature_name": "InitialValues",
+            "type": "domain",
+            "label_cn": "初始温度",
+            "parameters": {
+              "T": {
+                "expression": "37[degC]",
+                "source": "user_specified",
+                "evidence": "初始组织温度等于体温",
+                "confidence": "high"
+              }
+            },
+            "rationale": "全身初始温度 37°C"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "from_tag": "ec",
+        "to_tag": "ht",
+        "coupling_type": "electromagnetic_heating",
+        "direction": "one_way",
+        "rationale": "电场焦耳热作为热源驱动温度场，ec 稳态后 ht 瞬态"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "time_dependent",
+      "solver_sequence_hints": [
+        {
+          "step_type": "stationary",
+          "physics_tags": ["ec"],
+          "description": "先求解稳态电场分布（Electric Currents）"
+        },
+        {
+          "step_type": "time_dependent",
+          "physics_tags": ["ht"],
+          "description": "再求解瞬态生物传热，时间 range(0,15,600) 秒"
+        }
+      ]
+    }
   }
 }

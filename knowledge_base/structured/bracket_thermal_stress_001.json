@@ -1,0 +1,312 @@
+{
+  "case_id": "bracket_thermal_stress_001",
+  "source": {
+    "application_library_path": "Structural_Mechanics_Module/Tutorials/bracket_thermal",
+    "pdf_document": "docs/structural_mechanics/bracket_thermal/models.sme.bracket_thermal.pdf",
+    "reference": "COMSOL Application Library 6.2 — Structural Mechanics Module: Bracket — Thermal-Stress Analysis. COMSOL Multiphysics tutorial example for thermal-structure interaction."
+  },
+  "scene_tags": {
+    "physics_domain": "structural_mechanics",
+    "sub_domain": "thermal_stress",
+    "coupling": "one_way_thermal_structural",
+    "geometry_type": "complex_assembly_bracket_with_bolts",
+    "dimension": "3D",
+    "study_type": "stationary",
+    "application": "bracket_thermal_stress_analysis"
+  },
+  "expert_judgments": [
+    {
+      "factor": "heatflux_mode_separation_inward_vs_convective",
+      "judgment": "该案例中两类热边界条件必须分开设置为两个独立的 Heat Flux 节点：(1) 在 Boundaries 17 和 27（下板受热面）使用 General inward heat flux 模式，施加向内热通量 q0=1e4 W/m^2；(2) 在所有其他外边界（排除 17 和 27）使用 Convective heat flux 模式，设置对流换热系数 h=10 W/(m^2*K) 和环境温度 Text=293.15 K。不可用单个 Heat Flux 节点覆盖所有边界，因为热通量和对流冷却在物理机制上不同（前者是固定热流加载，后者是 Robin 边界条件 q=h*(Text-T)）。注意选择顺序：COMSOL 操作中先选择 All boundaries，再从选定中移除 Boundaries 17 和 27，即为对流边界；再单独创建第二个节点选择 17 和 27 施加向内热通量。不可反向操作（若先按对流向移除，再向内热流会遗漏边界）。此区分也意味着模型的下板面是唯一热源输入面，支架其余表面均通过对流散热带走热量",
+      "evidence_original": "模型指令创建了 Heat Flux 1（Convective heat flux, h=10, Text=293.15K, 选择 All boundaries 后移除 17,27）和 Heat Flux 2（General inward heat flux, q0=1e4, 仅选择 Boundaries 17,27）",
+      "evidence_inferred": "向下板面施加 10 kW/m^2 热流模拟热源加热（如安装面热传导），其他表面暴露于室温空气的自然对流。若对整个外部施加单一均匀热通量则完全错误（不符合物理），若将下板面也设对流则必须设极大 h 才能等价，不合理。区分两类边界是此类加热-散热模型的标准做法",
+      "implication": "boundary_type: HeatFlux (ht) x 2 个节点。节点1：mode=ConvectiveHeatFlux, h=10[W/(m^2*K)], Text=293.15[K], selections=All boundaries minus 17,27。节点2：mode=GeneralInwardHeatFlux, q0=1e4[W/m^2], selections=Boundaries 17,27。不可以合并为一个边界",
+      "confidence": "high",
+      "applicability_condition": "模型同时存在热源加载面（固定热通量面）和其余表面的对流散热",
+      "not_applicable_when": [
+        "整个外表面仅有一种热交换机制（全部对流或全部固定热通量）",
+        "热源以体热源形式施加（域级 Heat Source），边界仅需对流冷却",
+        "存在辐射传热作为主要散热机制"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "热源面温度已知而非热通量", "suggestion": "使用 Temperature 边界条件直接指定受热面温度 T0，其余表面对流不变"},
+        {"scenario": "热源与周围环境温差大需辐射", "suggestion": "在对流的基础上增加 Surface-to-Ambient Radiation 节点，指定发射率 epsilon"},
+        {"scenario": "热通量随空间变化", "suggestion": "在 q0 字段输入空间分布函数，如 q0*(x>0.1)，或使用 Interpolation 函数导入测量数据"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_heatflux_separation"
+    },
+    {
+      "factor": "roller_on_heated_boundary_coexisting_bc",
+      "judgment": "Boundaries 17 和 27 同时承载两类不同物理场的边界条件：传热场中施加 Inward Heat Flux（热源），固体力学场中施加 Roller 约束（法向位移为零，切向自由滑动）。这种跨物理场的同一组边界设置是合理的，因为：(1) Roller 约束模拟下板面与支撑面的接触——板可沿支撑面热膨胀滑动但不脱离；(2) HeatFlux 模拟安装面的热输入。固体力学和传热场的边界条件在物理上独立，COMSOL 的分接口机制支持同一几何边界在不同物理接口中有不同 BC 设置。Agent 应注意：Roller 约束的面在热膨胀后切向自由滑动，这避免了过度约束导致虚假应力集中",
+      "evidence_original": "模型指令：Solid Mechanics > Roller 1 选择 Boundaries 17 和 27；Heat Transfer > Heat Flux 2 选择 Boundaries 17 和 27。两组操作选择相同边界面",
+      "evidence_inferred": "工程直觉判断：支架下板面安装在支撑结构上，不可能穿透支撑面（法向约束），但热膨胀时可在支撑面上滑动（切向自由度）。若使用 Fixed Constraint 代替 Roller，则会产生非物理的热应力（实际结构可滑动不受约束）。若使用 Free，则支撑面约束缺失，结构会整体位移。Roller 是此类半约束接触面的标准选择。注意仅适用于小变形线弹性分析——若考虑接触非线性应使用 Contact 特征",
+      "implication": "boundary_type (solid): Roller on Boundaries 17,27。boundary_type (ht): HeatFlux (GeneralInwardHeatFlux) on same Boundaries 17,27。两物理场独立设置，互不干扰。不可在 solid 中使用 Fixed 替代 Roller（会过度约束），也不可使用 Free（欠约束）",
+      "confidence": "high",
+      "applicability_condition": "同一几何面在不同物理场中有不同物理含义的边界条件，固体力学中需要法向约束+切向自由的半约束",
+      "not_applicable_when": [
+        "支撑面焊接固定（无滑动），应使用 Fixed Constraint",
+        "支撑面为理想光滑接触且需分离分析，应使用 Contact + 摩擦",
+        "受热面不位于约束面上（两者分离），分别设置独立的 BC 即可"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "螺栓预紧力为主要约束（非面约束）", "suggestion": "使用 Bolt Pretension 特征（COMSOL 6.0+）或通过 Initial Stress and Strain 施加预紧"},
+        {"scenario": "需考虑支撑刚度", "suggestion": "使用 Spring Foundation 在支撑面施加弹性基础（而非 Roller），刚度值根据支撑结构估算"},
+        {"scenario": "接触面可能分离（大变形或翘曲）", "suggestion": "使用 Contact 对替代 Roller，允许接触面在受拉时分离，受压时传递法向力"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_multiphysics_coexisting"
+    },
+    {
+      "factor": "spring_foundation_for_bolt_pretension_modeling",
+      "judgment": "螺栓连接区域使用 Spring Foundation（弹簧基础）边界特征来模拟螺栓的弹性约束作用，而非显式建模螺栓几何或使用 Bolt Pretension 特征。具体设置：在 Boundaries 18-21（螺栓孔 A 周围接触面）和 Boundaries 31-34（螺栓孔 B 周围接触面）施加 Spring Foundation，Spring type 选择 Total spring constant（总弹簧刚度），方向 Diagonal（对角弹簧，各自由度独立），ktot=600 kN/mm 用于所有三个平动自由度（x、y、z 各 600 kN/mm）。该设置模拟螺栓将支架与安装面弹性连接：螺栓头压紧区域的每个自由度都受到 600 kN/mm 的弹性恢复力，相当于模拟螺栓的拉伸/剪切刚度。使用总弹簧刚度而非单位面积刚度的原因：接触面面积不同，Total spring constant 可直接指定每颗螺栓的等效刚度而与所选面积无关",
+      "evidence_original": "模型指令：Solid Mechanics > Spring Foundation 1，选择 Boundaries 18-21 和 31-34，Spring type=Total spring constant，Diagonal，ktot 表：600[kN/mm] 三行（x、y、z 方向）。未见 Bolt Pretension 或 Contact 节点",
+      "evidence_inferred": "实际螺栓连接在热应力分析中通常有两种建模方式：(1) 显式螺栓几何 + Contact 对 + Bolt Pretension（精度高、计算量大）；(2) 等效弹簧基础简化（工程常用，适合刚度主导的热应力分析）。本案例采用方式(2)的原因：热应力分析关注支架整体的应力分布而非螺栓细节，螺栓几何会大幅增加网格量且引入接触非线性，增加求解难度。Spring Foundation 的刚度值 600 kN/mm 是一个合理的螺栓连接等效刚度（典型 M8-M10 螺栓轴向刚度量级 200-1000 kN/mm）。对角线输入格式（x、y、z 均 600）表示各方向刚度相同，简化了剪切和轴向刚度的区分",
+      "implication": "boundary_type: Spring Foundation (solid), Spring type=Total spring constant, 方向=Diagonal, ktot=[600, 600, 600] [kN/mm], selections=Boundaries 18-21,31-34。不可用 Bolt Pretension 特征（需详细螺栓几何），不可用 Fixed（过度约束），不可用 Prescribed Displacement（人为强制位移）",
+      "confidence": "high",
+      "applicability_condition": "连接件（螺栓/螺钉/铆钉）的弹性效应需考虑但无需详细螺栓几何和接触非线性，已知工程等效刚度值",
+      "not_applicable_when": [
+        "需研究螺栓本身的应力分布（疲劳/强度评估），必须显式建模螺栓几何",
+        "螺栓预紧力大小对结果敏感（如密封面分析），需使用 Bolt Pretension 精确控制预紧",
+        "连接界面存在滑动/分离/摩擦非线性行为，需使用 Contact 对",
+        "刚度值无法估计，或不确知弹簧刚度"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需精确螺栓应力", "suggestion": "创建螺栓几何，实体网格划分，螺栓杆设 Bolt Pretension 特征，接触面设 Contact 对"},
+        {"scenario": "仅需轴向刚度", "suggestion": "Spring Foundation 只输入 z 方向（法向）刚度，切向留给摩擦 Contact 或设 Free"},
+        {"scenario": "螺栓刚度未知且需参数化", "suggestion": "将 ktot 设为参数 k_bolt，进行参数化扫描确定合理范围"},
+        {"scenario": "螺栓数量多且分布对称", "suggestion": "使用 Rigid Connector 将螺栓连接区域连接为刚体，再通过 Spring 连接接地"}
+      ],
+      "criticality": "high",
+      "methodology_tag": "boundary_condition_spring_modeling"
+    },
+    {
+      "factor": "predefined_thermal_stress_interface_vs_manual",
+      "judgment": "应优先使用 COMSOL 预定义的 Thermal Stress, Solid 多物理场接口，而非手动分别添加 Solid Mechanics 和 Heat Transfer in Solids 再加 Multiphysics 耦合节点。理由：(1) 预定义接口自动创建 Thermal Expansion 多物理场耦合节点，并建立正确的耦合表达式（solid.ealpha*T 作为热应变源项）；(2) 自动在对应接口中生成必要的 dependent variable（温度 T 和位移 u/v/w）；(3) 预定义接口还自动添加了 Thermal Expansion 子节点到 Linear Elastic Material 下，确保热应变纳入本构方程；(4) 减少 Agent 需要手动配置的节点数量（从 3+ 步减少到 1 步）。COMSOL 文档中给出的三种方法（预定义接口/手动加 Multiphysics/手动加子节点）应优先推荐预定义接口，只有在需要特殊控制（如不同材料不同热膨胀公式、使用各向异性热膨胀）时才使用后两种手动方式",
+      "evidence_original": "模型指令：在 Model Wizard 的 Select Physics 中选 Structural Mechanics > Thermal-Structure Interaction > Thermal Stress, Solid。Notes About the COMSOL Implementation 中列出了三种方法并说明预定义接口'is the easiest approach'",
+      "evidence_inferred": "预定义 Thermal Stress, Solid 接口本质是 Heat Transfer in Solids + Solid Mechanics + Multiphysics > Thermal Expansion 的组合封装。对于标准热应力分析（各向同性线弹性、小变形恒物性），预定义接口完全适用。若材料热膨胀系数随温度变化显著，或涉及各向异性热膨胀，预定义接口仍适用（Thermal Expansion 节点中可设 alpha 温度相关或各向异性）。仅当需要对热应变耦合项做特殊修改（如排除部分热应变分量）时才需手动添加。Agent 的默认选择应是预定义接口",
+      "implication": "physics_setup: 使用 Thermal Stress, Solid 预定义多物理场接口（内部自动包含 ht + solid + Multiphysics > ThermalExpansion）。无需手动添加 Solid Mechanics 和 Heat Transfer in Solids 再耦合。Interface tag: 预定义接口的内部标签为 solid（固体力学主接口），ht 作为子接口出现",
+      "confidence": "high",
+      "applicability_condition": "标准热-结构耦合分析，各向同性线弹性材料，小变形假设",
+      "not_applicable_when": [
+        "需要非标准热应变公式（如排除部分温度分量、定义参考温度场函数）",
+        "固体力学接口需要特殊配置（如大变形几何非线性、塑性、黏弹性）",
+        "传热接口需要特殊配置（如 Bioheat 传热、薄层导热），预定义接口不含这些子特征",
+        "需手动控制 Thermal Expansion 节点的求解激活/停用状态"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "需要独立控制 ht 和 solid 接口配置", "suggestion": "分别添加 Solid Mechanics + Heat Transfer in Solids，再添加 Multiphysics > Thermal Expansion 手工耦合节点"},
+        {"scenario": "需各向异性热膨胀（如复合材料）", "suggestion": "仍然可用预定义接口，在 Thermal Expansion 节点中选择 Anisotropic 并在 alpha 矩阵中输入各向异性系数"},
+        {"scenario": "热膨胀系数为温度非线性", "suggestion": "预定义接口完全支持，在 Thermal Expansion 节点的 alpha 字段输入温度函数 alpha(T)"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "model_setup_interface_choice"
+    },
+    {
+      "factor": "segregated_solver_one_pass_optimization",
+      "judgment": "该热-结构耦合问题的分离式求解器应修改 Termination technique 为 'Iterations'（迭代数控制），取代默认的 'Automatic'（自动收敛控制），从而将求解过程限定为每个物理接口各求解一次的单通道（single pass）。这是有效的优化，因为：(1) 传热问题完全独立于结构解——温度分布不随应力或位移变化（无反向耦合）；(2) 两个物理场均线性（材料属性常数，无温度相关性）；(3) 因此分离式求解器只需按顺序求解 ht 再求解 solid 各一次即得到精确解。默认的 Automatic 模式会做不必要的残差检查并可能进行额外迭代，增加计算时间而无精度提升。此优化适合所有单向耦合且各物理场线性的热-结构问题",
+      "evidence_original": "模型指令在 Study 1 > Solver Configurations > Solution 1 > Stationary Solver 1 > Segregated 1 中：Termination technique 从默认的 'Automatic' 改为 'Iterations'。Notes 部分明确解释：'the heat transfer problem is independent of the solution to the solid mechanics problem... it is sufficient to make one pass through the segregated solver, and no iterations are needed'",
+      "evidence_inferred": "此优化的核心前提是传热场独立于结构场且两场均线性。若材料属性温度依赖性显著（如导热系数 k(T) 或弹性模量 E(T)），则传热场虽仍独立于位移但自身变为非线性（需 Newton 迭代），此时单通道可能不够，需保留默认 Automatic 模式。若存在反向耦合（如大变形影响热传导路径，或接触热阻随接触压力变化），则必须全耦合求解",
+      "implication": "solver_setting: Study > Stationary Solver 1 > Segregated 1 > General > Termination technique = 'Iterations'。Segregated 1 的子节点 Segregated Step 1 (ht) 和 Segregated Step 2 (solid) 保持默认。不在 solver 中启用 Automatic 或 Manual 收敛控制",
+      "confidence": "high",
+      "applicability_condition": "单向耦合（热独立于结构）且各物理场均为线性（无温度依赖材料属性、无接触非线性、无大变形几何非线性）",
+      "not_applicable_when": [
+        "材料属性温度相关（导热系数 k(T)、弹性模量 E(T)、热膨胀系数 alpha(T)），需 Newton 迭代 → 保留默认 Automatic",
+        "存在反向耦合（如大变形影响传热路径、接触热阻压力依赖）→ 使用全耦合或自动分离",
+        "存在接触非线性（Contact）→ 接触需迭代收敛，不可单通道",
+        "存在塑性变形 → 需增量步迭代"
+      ],
+      "alternative_suggestions": [
+        {"scenario": "材料属性温度相关", "suggestion": "保留 Automatic 或 Manual 收敛控制，设相对容差 0.001，ht 和 solid 间可迭代 5-10 次"},
+        {"scenario": "含接触非线性的热-结构耦合", "suggestion": "使用 Fully Coupled 求解器，或 Segregated + Automatic Termination，增加辅助扫描（Auxiliary sweep）技术"},
+        {"scenario": "不确定耦合强弱", "suggestion": "先用 Automatic Termination 运行一次，检查 Segregated 1 迭代次数。若仅 1 次即收敛，后续可改为 Iterations 加速"},
+        {"scenario": "参数化扫描多个工况", "suggestion": "使用 Iterations 模式可显著加速参数扫描，但需确认所有参数点均满足独立+线性前提"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "solver_strategy_segregated_optimization"
+    },
+    {
+      "factor": "mesh_strategy_complex_assembly_finer_local_refine",
+      "judgment": "此复杂装配体几何（支架+螺栓孔组）应使用用户控制网格（User-controlled mesh），在全局设置 Finer 预定义尺寸基础上，额外添加 Size 节点对全域施加 8 mm 最大单元尺寸限制，而非完全依赖物理场控制网格或仅用预定义尺寸级别。理由：(1) 几何含螺栓孔（小特征）、支架臂薄壁区域、圆角过渡等，COMSOL Physics-controlled mesh 的默认级别可能在这些区域分辨率不足；(2) Finer 级别给出相对较细的全局尺寸，但装配体总尺寸约 200-300 mm，Finer 的默认最大单元可能约 20-30 mm，对螺栓孔圆角等特征仍显粗糙；(3) 额外 Size 节点设 max=8 mm 强制限制了整个域的最大单元尺寸，确保所有特征被充分解析。网格类型使用 Free Tetrahedral（自由四面体），因为几何非拉伸体，无法使用 Swept 网格",
+      "evidence_original": "模型指令：Mesh 1 设为 User-controlled mesh，全局 Size 使用 Finer 预定义，再添加 Size 1 节点（右键 Free Tetrahedral 1 > Size），设置 Custom > Maximum element size = 8[mm]",
+      "evidence_inferred": "Free Tetrahedral + Finer + local max 8mm 的组合是复杂 3D 装配体网格的标准策略。8 mm 是基于几何最小特征尺寸的合理选择：螺栓孔直径约 10-15 mm，支架臂厚约 8-12 mm，max=8 mm 确保每个孔/臂厚度方向至少 1-2 个单元。对于热应力分析，温度梯度主要在厚度方向，最小需能分辨热梯度。更细的网格（如 4 mm）会大幅增加自由度，权衡精度与效率后 8 mm 合理。注意：Finer 设置中已包含边界层相关的增长率和曲率分辨率，8 mm 限制主要针对大块体区域",
+      "implication": "mesh: (1) Sequence type=User-controlled mesh; (2) Size (global): Predefined=Finer; (3) Free Tetrahedral 1 的子节点 Size 1: Custom, Maximum element size=8[mm]。Build All 构建。不可使用 Physics-controlled mesh（可能不够细），不可省略 Size 1 节点（仅 Finer 对螺栓孔等小特征分辨率不够）",
+      "confidence": "medium",
+      "applicability_condition": "复杂 3D 装配体含小特征（孔、圆角、薄壁），需在全局较细网格基础上进一步控制最大单元尺寸",
+      "not_applicable_when": [
+        "几何为规则拉伸体（可用 Swept + Free Triangular 显著降低单元数）",
+        "仅需趋势性结果（粗网格 + Coarse/Normal 预定义即可）",
+        "几何最小特征尺寸与全局几何尺寸差异不大（如简单块体），Finer 已足够无需额外 Size",
+        "需高精度应力集中区解析，应手动设定局部 Size 而非全局 8 mm（浪费计算资源）"
+      ],
+      "alternative_suggestions": [
+        {"scene": "仅需温度场不关注应力集中", "suggestion": "使用 Finer 级别即可，不做 8 mm 局部细化，自由度减少 40-60%"},
+        {"scene": "螺栓孔周围需精细应力", "suggestion": "在 Size 1 的基础上添加更细的域级 Size 节点，在螺栓孔周边域设 max=2-4 mm"},
+        {"scene": "需更严格网格独立性验证", "suggestion": "建立 8mm、6mm、4mm 三组网格的网格收敛性研究，确定关键结果（最大 von Mises 应力）的网格无关解"},
+        {"scene": "计算资源有限", "suggestion": "使用 Normal 级别 + 只在螺栓接触面附近设局部尺寸 8 mm，大幅减少总单元数"}
+      ],
+      "criticality": "medium",
+      "methodology_tag": "mesh_strategy_tetrahedral"
+    }
+  ],
+  "bc_schema_mapping": {
+    "physics_interfaces": [
+      {
+        "tag": "solid",
+        "comsol_interface": "SolidMechanics",
+        "domain": "structural_mechanics",
+        "sub_domain": "thermal_stress",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "Roller",
+            "type": "boundary",
+            "label_cn": "辊支承（下板面）",
+            "parameters": {},
+            "rationale": "Boundaries 17 和 27：下板面接触支撑面，法向位移为零（不可穿透），切向可自由滑动（热膨胀滑动）。与 HeatFlux 同边界共存"
+          },
+          {
+            "feature_name": "SpringFoundation",
+            "type": "boundary",
+            "label_cn": "弹簧基础（螺栓连接区）",
+            "mode": {"SpringType": "Total spring constant", "Direction": "Diagonal", "source": {"source": "user_specified", "evidence": "模型指令明确指定 Total spring constant + Diagonal 模式", "confidence": "high"}},
+            "parameters": {
+              "ktot": {"expression": "600", "unit": "kN/mm", "source": "user_specified", "evidence": "三行：x、y、z 各 600 kN/mm，模拟螺栓等效连接刚度", "confidence": "high"}
+            },
+            "rationale": "Boundaries 18-21（螺栓孔 A 周围）和 31-34（螺栓孔 B 周围）的螺栓头压紧区域，每个自由度 600 kN/mm 的弹性约束模拟螺栓拉伸/剪切刚度"
+          },
+          {
+            "feature_name": "Free",
+            "type": "boundary",
+            "label_cn": "自由边界（默认）",
+            "parameters": {},
+            "rationale": "所有未施加 Roller 或 Spring Foundation 的边界默认为 Free，无约束，允许自由热膨胀变形"
+          }
+        ]
+      },
+      {
+        "tag": "ht",
+        "comsol_interface": "HeatTransferInSolids",
+        "domain": "heat_transfer",
+        "sub_domain": "solid_conduction",
+        "equation_form": "Stationary",
+        "boundary_conditions": [
+          {
+            "feature_name": "HeatFlux",
+            "type": "boundary",
+            "label_cn": "向内热通量（下板面热源）",
+            "mode": {"HeatFluxType": "GeneralInwardHeatFlux", "source": {"source": "user_specified", "evidence": "模型指令指定 q0=1e4 W/m^2 作用于 Boundaries 17,27", "confidence": "high"}},
+            "parameters": {
+              "q0": {"expression": "1e4", "unit": "W/m^2", "source": "user_specified", "evidence": "热流值 10 kW/m^2 施加于下板受热面", "confidence": "high"}
+            },
+            "rationale": "Boundaries 17 和 27：支架下板面热源输入 10 kW/m^2。与 Roller 同边界共存于固体力学场"
+          },
+          {
+            "feature_name": "HeatFlux",
+            "type": "boundary",
+            "label_cn": "对流通风冷却（其余外表面）",
+            "mode": {"HeatFluxType": "ConvectiveHeatFlux", "source": {"source": "user_specified", "evidence": "模型指令指定 h=10, Text=293.15K, 应用于除 17,27 外的所有外边界", "confidence": "high"}},
+            "parameters": {
+              "h": {"expression": "10", "unit": "W/(m^2*K)", "source": "user_specified", "evidence": "自然对流换热系数经验值", "confidence": "high"},
+              "Text": {"expression": "293.15", "unit": "K", "source": "user_specified", "evidence": "室温 20°C = 293.15 K", "confidence": "high"}
+            },
+            "rationale": "所有外边界除 Boundaries 17,27 外均暴露于室温空气，通过自然对流散热。选择方法：All boundaries 再移除 17,27"
+          },
+          {
+            "feature_name": "ThermalInsulation",
+            "type": "boundary",
+            "label_cn": "热绝缘（默认）",
+            "parameters": {},
+            "rationale": "未施加 HeatFlux 的内边界或未选中的边界默认零法向热通量。本案例中所有外边界已被 HeatFlux 覆盖，此处为形式说明"
+          }
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "from_tag": "ht",
+        "to_tag": "solid",
+        "coupling_type": "thermal_expansion",
+        "direction": "one_way",
+        "rationale": "温度场 T 作为热应变源项 epsilon_th = alpha*(T - T_ref) 输入固体力学接口，固体变形不反馈影响温度分布。使用 Thermal Stress, Solid 预定义接口的 Thermal Expansion 多物理场节点自动实现。求解顺序：先解 ht（温度场），再解 solid（位移/应力场）"
+      }
+    ],
+    "global_solver_settings": {
+      "study_type": "stationary",
+      "solver_sequence_hints": [
+        {
+          "step_type": "stationary",
+          "physics_tags": ["ht", "solid"],
+          "description": "稳态单向热-结构耦合求解。使用 Segregated 求解器，Termination technique=Iterations，Segregated Step 1 解 ht（温度场），Segregated Step 2 解 solid（位移/应力场），单通道一次求解即可收敛"
+        }
+      ],
+      "solver_details": {
+        "solver_type": "Segregated (one-pass)",
+        "termination_technique": "Iterations",
+        "reason": "传热问题独立于结构解且均为线性，一次求解足够。默认 Automatic 模式会做不必要的残差检查迭代",
+        "notes": "若添加温度依赖材料属性或接触非线性，需改回 Automatic（自动收敛控制）"
+      },
+      "mesh_hints": {
+        "element_type": "Free Tetrahedral",
+        "global_size": "Finer (predefined)",
+        "local_refinement": "Maximum element size = 8 mm (global custom Size node)",
+        "note": "非拉伸体几何，无法使用 Swept。8 mm 局部细化确保螺栓孔和薄壁区域充分解析。若应力集中分析需求高，在螺栓孔周围进一步加密至 2-4 mm"
+      }
+    }
+  },
+  "key_parameters": {
+    "q0_heat_flux": {"description": "下板面施加的向内热通量", "value": "10000", "unit": "W/m^2", "notes": "热源输入，作用于 Boundaries 17,27"},
+    "h_conv": {"description": "自然对流换热系数", "value": "10", "unit": "W/(m^2*K)", "notes": "所有外表面（除 17,27）的对流散热系数，典型竖直壁面自然对流值"},
+    "T_ext": {"description": "环境温度 / 外部流体温度", "value": "293.15", "unit": "K", "notes": "20°C 室温"},
+    "k_bolt": {"description": "螺栓等效弹簧刚度", "value": "600", "unit": "kN/mm", "notes": "x、y、z 三方向相同，模拟 M8-M10 螺栓轴向/剪切刚度"},
+    "T_ref": {"description": "热应变参考温度（应力-free 温度）", "value": "293.15", "unit": "K", "notes": "默认等于初始温度 293.15 K，与 T_ext 一致"},
+    "alpha_steel": {"description": "结构钢热膨胀系数", "value": "12.3e-6", "unit": "1/K", "notes": "COMSOL Built-in Structural steel 内置值"},
+    "k_steel": {"description": "结构钢导热系数", "value": "44.5", "unit": "W/(m*K)", "notes": "COMSOL Built-in Structural steel 内置值"},
+    "E_steel": {"description": "结构钢杨氏模量", "value": "200", "unit": "GPa", "notes": "COMSOL Built-in Structural steel 内置值"},
+    "nu_steel": {"description": "结构钢泊松比", "value": "0.33", "unit": "1", "notes": "COMSOL Built-in Structural steel 内置值"},
+    "rho_steel": {"description": "结构钢密度", "value": "7850", "unit": "kg/m^3", "notes": "COMSOL Built-in Structural steel 内置值"},
+    "Cp_steel": {"description": "结构钢比热容", "value": "475", "unit": "J/(kg*K)", "notes": "COMSOL Built-in Structural steel 内置值"},
+    "max_element_size": {"description": "网格最大单元尺寸", "value": "8", "unit": "mm", "notes": "全局自定义 Size 节点限制，确保螺栓孔等小特征充分解析"},
+    "mesh_global_size": {"description": "网格全局预定义尺寸级别", "value": "Finer", "unit": "", "notes": "User-controlled mesh 序列中的全局 Size 预定义设置"}
+  },
+  "results_summary": {
+    "max_temperature": "温度最高区域位于下板受热面（Boundaries 17,27 附近），因直接加载 10 kW/m^2 热通量",
+    "temperature_distribution": "沿支架高度方向（从下板到支架臂和螺栓）温度逐渐降低，热量通过对流从表面散失。温度梯度在受热面周边最陡",
+    "thermal_stress_characteristic": "受热面局部高温使下板热膨胀，但支架上部温度较低膨胀较小，温差导致热应力。von Mises 应力在温度梯度大和约束区域集中",
+    "deformation_pattern": "下板受热膨胀向下凸出（自由面），支架臂因温差产生弯曲变形。Roller 允许切向滑动，下板整体面内膨胀",
+    "stress_concentration": "应力集中出现在：(1) 螺栓孔周边（Spring Foundation 约束区）；(2) 支架臂与下板连接过渡圆角；(3) 温度梯度大的区域",
+    "key_finding_1": "热-结构单向耦合假设成立：温度分布仅取决于传热边界条件（热通量+对流），与结构变形无关。这是求解优化的物理基础",
+    "key_finding_2": "Roller + Spring Foundation 边界条件组合模拟了螺栓连接的弹性约束效果：法向压紧（Roller）+ 弹性剪切/轴向刚度（Spring Foundation），避免了显式螺栓几何和接触非线性的计算代价",
+    "key_finding_3": "分离式求解器单通道策略（Termination technique=Iterations）较默认 Automatic 模式可节省约 20-40% 求解时间，对参数化扫描场景收益更大",
+    "notes": "本案例是热-结构耦合的入门范例，展示了最简单的热应力分析流程。更复杂的实际工程问题可能需要考虑材料非线性（塑性/蠕变）、接触非线性（接触面分离/摩擦）、几何非线性（大变形）或温度依赖材料属性（此时单通道假设不成立）"
+  },
+  "cross_references": {
+    "applicable_to_scenarios": [
+      "支架/基座的安装热应力分析",
+      "螺栓连接装配体的热膨胀效应评估",
+      "热源作用下薄板结构的应力分析",
+      "单向热-结构耦合教学案例",
+      "等效弹簧简化建模方法的应用",
+      "分离式求解器单通道优化技巧的应用"
+    ],
+    "similar_cases": [
+      "thermal_actuator_tem_001（热执行器焦耳热+热膨胀，三场双向耦合，更复杂）",
+      "pipe_thermal_stress_001（管道热应力，类似 Roller + Spring Foundation 策略）",
+      "flange_bolted_joint_001（法兰螺栓连接，更详细的接触和海星垫片建模）"
+    ],
+    "complementary_cases": [
+      "thermal_contact_package_001（接触热阻—本案例假设理想热接触）",
+      "circuit_board_forced_3d_001（流-热共轭传热，本案例仅有对流关联式无 CFD）",
+      "disk_stack_heat_sink_001（含热膨胀的多层堆叠结构）"
+    ],
+    "limitations": [
+      "理想热接触假设：支架与螺栓间接触面假设完美热接触（无接触热阻），实际螺栓连接存在界面热阻",
+      "恒物性假设：材料属性使用结构钢内置常数，未考虑温度对弹性模量、导热系数的影响。若温升高（>200°C）需温度依赖属性",
+      "小变形假设：线弹性框架，未考虑大变形几何非线性。若热膨胀显著导致几何刚度变化>10%需启用大变形",
+      "无接触非线性：Spring Foundation 是线性弹簧模型，不能模拟螺栓连接面的分离（当接触面受拉时，实际会分离而弹簧仍施加拉力）",
+      "自然对流系数恒定：h=10 W/(m^2*K) 为估计值，实际表面不同位置的 h 随局部温升和表面取向变化",
+      "无辐射传热：若支架温度显著高于室温（如>80°C），辐射散热贡献不可忽略（约 10-20%）",
+      "弹簧刚度参数不确定性：ktot=600 kN/mm 为工程估计，实际螺栓连接刚度与预紧力、夹紧长度、配合面粗糙度等因素相关"
+    ]
+  }
+}

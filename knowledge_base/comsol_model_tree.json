@@ -1,0 +1,5099 @@
+{
+  "ht": {
+    "java_name": "HeatTransfer",
+    "category": "heat_transfer",
+    "features": {
+      "TemperatureBoundary": {
+        "status": "ok",
+        "type": "TemperatureBoundary",
+        "parameters": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "T0_src": {
+            "value": "userdef"
+          },
+          "T0": {
+            "value": "293.15[K]"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "T0_src": {
+            "value": "userdef"
+          },
+          "T0": {
+            "value": "293.15[K]"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 9
+      },
+      "HeatFluxBoundary": {
+        "status": "ok",
+        "type": "HeatFluxBoundary",
+        "parameters": {
+          "HeatFluxType": {
+            "value": "GeneralInwardHeatFlux"
+          },
+          "q0_input": {
+            "value": "0"
+          },
+          "P0": {
+            "value": "0"
+          },
+          "minput_temperature_src": {
+            "value": "userdef"
+          },
+          "minput_temperature": {
+            "value": "293.15[K]"
+          },
+          "editModelInputs": {
+            "value": "0"
+          },
+          "minput_pressure_src": {
+            "value": "userdef"
+          },
+          "minput_pressure": {
+            "value": "293.15[K]"
+          },
+          "HeatTransferCoefficientType": {
+            "value": "UserDef"
+          },
+          "ExtNaturalConvectionType": {
+            "value": "VerticalWall"
+          },
+          "IntNaturalConvectionType": {
+            "value": "NarrowChimneyParallelPlates"
+          },
+          "ExtForcedConvectionType": {
+            "value": "PlateAveragedTransferCoefficient"
+          },
+          "IntForcedConvectionType": {
+            "value": "IsothermalTube"
+          },
+          "ExternalFluidType": {
+            "value": "Air"
+          },
+          "h": {
+            "value": "0"
+          },
+          "Lwall": {
+            "value": "0"
+          },
+          "Ldia": {
+            "value": "0"
+          },
+          "phi_tilt": {
+            "value": "0"
+          },
+          "Ldis": {
+            "value": "0"
+          },
+          "Hchimn": {
+            "value": "0"
+          },
+          "D": {
+            "value": "0"
+          },
+          "Dcyl": {
+            "value": "0"
+          },
+          "Dsph": {
+            "value": "0"
+          },
+          "Dvcyl": {
+            "value": "0"
+          },
+          "Hvcyl": {
+            "value": "0"
+          },
+          "Lpl": {
+            "value": "0"
+          },
+          "x_pl": {
+            "value": "0"
+          },
+          "matList": {
+            "value": "dommat"
+          },
+          "rhoMat_mat": {
+            "value": "from_mat"
+          },
+          "rhoMat": {
+            "value": "0"
+          },
+          "kMat_mat": {
+            "value": "from_mat"
+          },
+          "kMat": {
+            "value": "0"
+          },
+          "CpMat_mat": {
+            "value": "from_mat"
+          },
+          "CpMat": {
+            "value": "0"
+          },
+          "etaMat_mat": {
+            "value": "from_mat"
+          },
+          "etaMat": {
+            "value": "0"
+          },
+          "U_src": {
+            "value": "userdef"
+          },
+          "U": {
+            "value": "0"
+          },
+          "pA_src": {
+            "value": "userdef"
+          },
+          "pA": {
+            "value": "1[atm]"
+          },
+          "Text_src": {
+            "value": "userdef"
+          },
+          "Text": {
+            "value": "293.15[K]"
+          },
+          "phiext_src": {
+            "value": "userdef"
+          },
+          "phiext": {
+            "value": "0.5"
+          },
+          "phis_src": {
+            "value": "userdef"
+          },
+          "phis": {
+            "value": "0.5"
+          },
+          "BoilingFluidType": {
+            "value": "Water"
+          },
+          "WaterSurfaceType": {
+            "value": "Copper (polished)"
+          },
+          "BenzeneSurfaceType": {
+            "value": "Chromium"
+          },
+          "nPentaneSurfaceType": {
+            "value": "Copper (emery polished)"
+          },
+          "EthanolSurfaceType": {
+            "value": "Copper (oxidized)"
+          },
+          "Lv": {
+            "value": "0"
+          },
+          "Tsat": {
+            "value": "293.15[K]"
+          },
+          "sigma": {
+            "value": "0"
+          },
+          "s": {
+            "value": "1"
+          },
+          "Csf": {
+            "value": "1"
+          },
+          "pAmb_src": {
+            "value": "userdef"
+          },
+          "pAmb": {
+            "value": "1[atm]"
+          },
+          "liqmatList": {
+            "value": "dommat"
+          },
+          "vapmatList": {
+            "value": "dommat"
+          },
+          "mulMat_mat": {
+            "value": "from_mat"
+          },
+          "mulMat": {
+            "value": "0"
+          },
+          "rholMat_mat": {
+            "value": "from_mat"
+          },
+          "rholMat": {
+            "value": "0"
+          },
+          "CplMat_mat": {
+            "value": "from_mat"
+          },
+          "CplMat": {
+            "value": "0"
+          },
+          "klMat_mat": {
+            "value": "from_mat"
+          },
+          "klMat": {
+            "value": "0"
+          },
+          "rhovMat_mat": {
+            "value": "from_mat"
+          },
+          "rhovMat": {
+            "value": "0"
+          },
+          "materialType": {
+            "value": "nonSolid"
+          },
+          "loadGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "HeatFluxType": {
+            "value": "GeneralInwardHeatFlux"
+          },
+          "q0_input": {
+            "value": "0"
+          },
+          "P0": {
+            "value": "0"
+          },
+          "minput_temperature_src": {
+            "value": "userdef"
+          },
+          "minput_temperature": {
+            "value": "293.15[K]"
+          },
+          "editModelInputs": {
+            "value": "0"
+          },
+          "minput_pressure_src": {
+            "value": "userdef"
+          },
+          "minput_pressure": {
+            "value": "293.15[K]"
+          },
+          "HeatTransferCoefficientType": {
+            "value": "UserDef"
+          },
+          "ExtNaturalConvectionType": {
+            "value": "VerticalWall"
+          },
+          "IntNaturalConvectionType": {
+            "value": "NarrowChimneyParallelPlates"
+          },
+          "ExtForcedConvectionType": {
+            "value": "PlateAveragedTransferCoefficient"
+          },
+          "IntForcedConvectionType": {
+            "value": "IsothermalTube"
+          },
+          "ExternalFluidType": {
+            "value": "Air"
+          },
+          "h": {
+            "value": "0"
+          },
+          "Lwall": {
+            "value": "0"
+          },
+          "Ldia": {
+            "value": "0"
+          },
+          "phi_tilt": {
+            "value": "0"
+          },
+          "Ldis": {
+            "value": "0"
+          },
+          "Hchimn": {
+            "value": "0"
+          },
+          "D": {
+            "value": "0"
+          },
+          "Dcyl": {
+            "value": "0"
+          },
+          "Dsph": {
+            "value": "0"
+          },
+          "Dvcyl": {
+            "value": "0"
+          },
+          "Hvcyl": {
+            "value": "0"
+          },
+          "Lpl": {
+            "value": "0"
+          },
+          "x_pl": {
+            "value": "0"
+          },
+          "matList": {
+            "value": "dommat"
+          },
+          "rhoMat_mat": {
+            "value": "from_mat"
+          },
+          "rhoMat": {
+            "value": "0"
+          },
+          "kMat_mat": {
+            "value": "from_mat"
+          },
+          "kMat": {
+            "value": "0"
+          },
+          "CpMat_mat": {
+            "value": "from_mat"
+          },
+          "CpMat": {
+            "value": "0"
+          },
+          "etaMat_mat": {
+            "value": "from_mat"
+          },
+          "etaMat": {
+            "value": "0"
+          },
+          "U_src": {
+            "value": "userdef"
+          },
+          "U": {
+            "value": "0"
+          },
+          "pA_src": {
+            "value": "userdef"
+          },
+          "pA": {
+            "value": "1[atm]"
+          },
+          "Text_src": {
+            "value": "userdef"
+          },
+          "Text": {
+            "value": "293.15[K]"
+          },
+          "phiext_src": {
+            "value": "userdef"
+          },
+          "phiext": {
+            "value": "0.5"
+          },
+          "phis_src": {
+            "value": "userdef"
+          },
+          "phis": {
+            "value": "0.5"
+          },
+          "BoilingFluidType": {
+            "value": "Water"
+          },
+          "WaterSurfaceType": {
+            "value": "Copper (polished)"
+          },
+          "BenzeneSurfaceType": {
+            "value": "Chromium"
+          },
+          "nPentaneSurfaceType": {
+            "value": "Copper (emery polished)"
+          },
+          "EthanolSurfaceType": {
+            "value": "Copper (oxidized)"
+          },
+          "Lv": {
+            "value": "0"
+          },
+          "Tsat": {
+            "value": "293.15[K]"
+          },
+          "sigma": {
+            "value": "0"
+          },
+          "s": {
+            "value": "1"
+          },
+          "Csf": {
+            "value": "1"
+          },
+          "pAmb_src": {
+            "value": "userdef"
+          },
+          "pAmb": {
+            "value": "1[atm]"
+          },
+          "liqmatList": {
+            "value": "dommat"
+          },
+          "vapmatList": {
+            "value": "dommat"
+          },
+          "mulMat_mat": {
+            "value": "from_mat"
+          },
+          "mulMat": {
+            "value": "0"
+          },
+          "rholMat_mat": {
+            "value": "from_mat"
+          },
+          "rholMat": {
+            "value": "0"
+          },
+          "CplMat_mat": {
+            "value": "from_mat"
+          },
+          "CplMat": {
+            "value": "0"
+          },
+          "klMat_mat": {
+            "value": "from_mat"
+          },
+          "klMat": {
+            "value": "0"
+          },
+          "rhovMat_mat": {
+            "value": "from_mat"
+          },
+          "rhovMat": {
+            "value": "0"
+          },
+          "materialType": {
+            "value": "nonSolid"
+          },
+          "loadGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 75
+      },
+      "SurfaceToAmbientRadiation": {
+        "status": "ok",
+        "type": "SurfaceToAmbientRadiation",
+        "parameters": {
+          "epsilon_rad_mat": {
+            "value": "from_mat"
+          },
+          "epsilon_rad": {
+            "value": "0"
+          },
+          "Tamb_src": {
+            "value": "userdef"
+          },
+          "Tamb": {
+            "value": "293.15[K]"
+          },
+          "RadiationDirection": {
+            "value": "Upside"
+          },
+          "minput_temperature_src": {
+            "value": "userdef"
+          },
+          "minput_temperature": {
+            "value": "293.15[K]"
+          },
+          "minput_pressure_src": {
+            "value": "userdef"
+          },
+          "minput_pressure": {
+            "value": "1[atm]"
+          },
+          "minput_electricfield_src": {
+            "value": "userdef"
+          },
+          "minput_electricfield": {
+            "value": "0"
+          },
+          "minput_magneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfield": {
+            "value": "0"
+          },
+          "minput_magneticfluxdensity_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfluxdensity": {
+            "value": "0"
+          },
+          "minput_velocity_src": {
+            "value": "userdef"
+          },
+          "minput_velocity": {
+            "value": "0"
+          },
+          "minput_frequency_src": {
+            "value": "userdef"
+          },
+          "minput_frequency": {
+            "value": "root.freq"
+          },
+          "minput_stress_src": {
+            "value": "userdef"
+          },
+          "minput_stress": {
+            "value": "0"
+          },
+          "minput_effectiveplasticstrain_src": {
+            "value": "userdef"
+          },
+          "minput_effectiveplasticstrain": {
+            "value": "0"
+          },
+          "minput_strainreferencetemperature_src": {
+            "value": "userdef"
+          },
+          "minput_strainreferencetemperature": {
+            "value": "293.15[K]"
+          },
+          "minput_concentration_src": {
+            "value": "userdef"
+          },
+          "minput_concentration": {
+            "value": "0"
+          },
+          "minput_numberdensity_src": {
+            "value": "userdef"
+          },
+          "minput_numberdensity": {
+            "value": "0"
+          },
+          "minput_relativehumidity_src": {
+            "value": "userdef"
+          },
+          "minput_relativehumidity": {
+            "value": "0"
+          },
+          "minput_currentdensity_src": {
+            "value": "userdef"
+          },
+          "minput_currentdensity": {
+            "value": "0"
+          },
+          "minput_shiftedmagneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_shiftedmagneticfield": {
+            "value": "0"
+          },
+          "editModelInputs": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "epsilon_rad_mat": {
+            "value": "from_mat"
+          },
+          "epsilon_rad": {
+            "value": "0"
+          },
+          "Tamb_src": {
+            "value": "userdef"
+          },
+          "Tamb": {
+            "value": "293.15[K]"
+          },
+          "RadiationDirection": {
+            "value": "Upside"
+          },
+          "minput_temperature_src": {
+            "value": "userdef"
+          },
+          "minput_temperature": {
+            "value": "293.15[K]"
+          },
+          "minput_pressure_src": {
+            "value": "userdef"
+          },
+          "minput_pressure": {
+            "value": "1[atm]"
+          },
+          "minput_electricfield_src": {
+            "value": "userdef"
+          },
+          "minput_electricfield": {
+            "value": "0"
+          },
+          "minput_magneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfield": {
+            "value": "0"
+          },
+          "minput_magneticfluxdensity_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfluxdensity": {
+            "value": "0"
+          },
+          "minput_velocity_src": {
+            "value": "userdef"
+          },
+          "minput_velocity": {
+            "value": "0"
+          },
+          "minput_frequency_src": {
+            "value": "userdef"
+          },
+          "minput_frequency": {
+            "value": "root.freq"
+          },
+          "minput_stress_src": {
+            "value": "userdef"
+          },
+          "minput_stress": {
+            "value": "0"
+          },
+          "minput_effectiveplasticstrain_src": {
+            "value": "userdef"
+          },
+          "minput_effectiveplasticstrain": {
+            "value": "0"
+          },
+          "minput_strainreferencetemperature_src": {
+            "value": "userdef"
+          },
+          "minput_strainreferencetemperature": {
+            "value": "293.15[K]"
+          },
+          "minput_concentration_src": {
+            "value": "userdef"
+          },
+          "minput_concentration": {
+            "value": "0"
+          },
+          "minput_numberdensity_src": {
+            "value": "userdef"
+          },
+          "minput_numberdensity": {
+            "value": "0"
+          },
+          "minput_relativehumidity_src": {
+            "value": "userdef"
+          },
+          "minput_relativehumidity": {
+            "value": "0"
+          },
+          "minput_currentdensity_src": {
+            "value": "userdef"
+          },
+          "minput_currentdensity": {
+            "value": "0"
+          },
+          "minput_shiftedmagneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_shiftedmagneticfield": {
+            "value": "0"
+          },
+          "editModelInputs": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 39
+      },
+      "ThermalInsulation": {
+        "status": "ok",
+        "type": "ThermalInsulation",
+        "parameters": {
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 3
+      },
+      "BoundaryHeatSource": {
+        "status": "ok",
+        "type": "BoundaryHeatSource",
+        "parameters": {
+          "heatSourceType": {
+            "value": "GeneralSource"
+          },
+          "Pb": {
+            "value": "0"
+          },
+          "Qb_input_src": {
+            "value": "userdef"
+          },
+          "Qb_input": {
+            "value": "0"
+          },
+          "SourcePosition": {
+            "value": "Layer"
+          },
+          "materialType": {
+            "value": "solid"
+          },
+          "harmonicPerturbation": {
+            "value": "0"
+          },
+          "loadGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "heatSourceType": {
+            "value": "GeneralSource"
+          },
+          "Pb": {
+            "value": "0"
+          },
+          "Qb_input_src": {
+            "value": "userdef"
+          },
+          "Qb_input": {
+            "value": "0"
+          },
+          "SourcePosition": {
+            "value": "Layer"
+          },
+          "materialType": {
+            "value": "solid"
+          },
+          "harmonicPerturbation": {
+            "value": "0"
+          },
+          "loadGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 11
+      },
+      "ConvectiveOutflow": {
+        "status": "ok",
+        "type": "ConvectiveOutflow",
+        "parameters": {
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 3
+      },
+      "ThinLayer": {
+        "status": "ok",
+        "type": "ThinLayer",
+        "parameters": {
+          "LayerType": {
+            "value": "Resistive"
+          },
+          "ThermalResistanceType": {
+            "value": "LayerProperties"
+          },
+          "R_s": {
+            "value": "0"
+          },
+          "MultipleLayersStructure": {
+            "value": "0"
+          },
+          "ds": {
+            "value": "0.01[m]"
+          },
+          "NumberOfLayers": {
+            "value": "1"
+          },
+          "ds1": {
+            "value": "5e-3[m]"
+          },
+          "ds2": {
+            "value": "5e-3[m]"
+          },
+          "ds3": {
+            "value": "5e-3[m]"
+          },
+          "ds4": {
+            "value": "5e-3[m]"
+          },
+          "ds5": {
+            "value": "5e-3[m]"
+          },
+          "ks_mat": {
+            "value": "from_mat"
+          },
+          "ks": {
+            "value": "0"
+          },
+          "rhos_mat": {
+            "value": "from_mat"
+          },
+          "rhos": {
+            "value": "0"
+          },
+          "Cp_s_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s": {
+            "value": "0"
+          },
+          "ks1_mat": {
+            "value": "from_mat"
+          },
+          "ks1": {
+            "value": "0"
+          },
+          "ks2_mat": {
+            "value": "from_mat"
+          },
+          "ks2": {
+            "value": "0"
+          },
+          "ks3_mat": {
+            "value": "from_mat"
+          },
+          "ks3": {
+            "value": "0"
+          },
+          "ks4_mat": {
+            "value": "from_mat"
+          },
+          "ks4": {
+            "value": "0"
+          },
+          "ks5_mat": {
+            "value": "from_mat"
+          },
+          "ks5": {
+            "value": "0"
+          },
+          "SolidMaterial1": {
+            "value": "dommat"
+          },
+          "SolidMaterial2": {
+            "value": "dommat"
+          },
+          "SolidMaterial3": {
+            "value": "dommat"
+          },
+          "SolidMaterial4": {
+            "value": "dommat"
+          },
+          "SolidMaterial5": {
+            "value": "dommat"
+          },
+          "rhos1_mat": {
+            "value": "from_mat"
+          },
+          "rhos1": {
+            "value": "0"
+          },
+          "Cp_s1_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s1": {
+            "value": "0"
+          },
+          "rhos2_mat": {
+            "value": "from_mat"
+          },
+          "rhos2": {
+            "value": "0"
+          },
+          "Cp_s2_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s2": {
+            "value": "0"
+          },
+          "rhos3_mat": {
+            "value": "from_mat"
+          },
+          "rhos3": {
+            "value": "0"
+          },
+          "Cp_s3_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s3": {
+            "value": "0"
+          },
+          "rhos4_mat": {
+            "value": "from_mat"
+          },
+          "rhos4": {
+            "value": "0"
+          },
+          "Cp_s4_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s4": {
+            "value": "0"
+          },
+          "rhos5_mat": {
+            "value": "from_mat"
+          },
+          "rhos5": {
+            "value": "0"
+          },
+          "Cp_s5_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s5": {
+            "value": "0"
+          },
+          "pref_src": {
+            "value": "userdef"
+          },
+          "pref": {
+            "value": "1[atm]"
+          },
+          "minput_strainreferencetemperature_src": {
+            "value": "fromCommonDef"
+          },
+          "minput_strainreferencetemperature": {
+            "value": "293.15[K]"
+          },
+          "editModelInputs": {
+            "value": "0"
+          },
+          "Nel": {
+            "value": "2"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "minput_temperature_src": {
+            "value": "userdef"
+          },
+          "minput_temperature": {
+            "value": "293.15[K]"
+          },
+          "minput_pressure_src": {
+            "value": "userdef"
+          },
+          "minput_pressure": {
+            "value": "1[atm]"
+          },
+          "minput_electricfield_src": {
+            "value": "userdef"
+          },
+          "minput_electricfield": {
+            "value": "0"
+          },
+          "minput_magneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfield": {
+            "value": "0"
+          },
+          "minput_magneticfluxdensity_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfluxdensity": {
+            "value": "0"
+          },
+          "minput_velocity_src": {
+            "value": "userdef"
+          },
+          "minput_velocity": {
+            "value": "0"
+          },
+          "minput_frequency_src": {
+            "value": "userdef"
+          },
+          "minput_frequency": {
+            "value": "root.freq"
+          },
+          "minput_stress_src": {
+            "value": "userdef"
+          },
+          "minput_stress": {
+            "value": "0"
+          },
+          "minput_effectiveplasticstrain_src": {
+            "value": "userdef"
+          },
+          "minput_effectiveplasticstrain": {
+            "value": "0"
+          },
+          "minput_concentration_src": {
+            "value": "userdef"
+          },
+          "minput_concentration": {
+            "value": "0"
+          },
+          "minput_numberdensity_src": {
+            "value": "userdef"
+          },
+          "minput_numberdensity": {
+            "value": "0"
+          },
+          "minput_relativehumidity_src": {
+            "value": "userdef"
+          },
+          "minput_relativehumidity": {
+            "value": "0"
+          },
+          "minput_currentdensity_src": {
+            "value": "userdef"
+          },
+          "minput_currentdensity": {
+            "value": "0"
+          },
+          "minput_shiftedmagneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_shiftedmagneticfield": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "LayerType": {
+            "value": "Resistive"
+          },
+          "ThermalResistanceType": {
+            "value": "LayerProperties"
+          },
+          "R_s": {
+            "value": "0"
+          },
+          "MultipleLayersStructure": {
+            "value": "0"
+          },
+          "ds": {
+            "value": "0.01[m]"
+          },
+          "NumberOfLayers": {
+            "value": "1"
+          },
+          "ds1": {
+            "value": "5e-3[m]"
+          },
+          "ds2": {
+            "value": "5e-3[m]"
+          },
+          "ds3": {
+            "value": "5e-3[m]"
+          },
+          "ds4": {
+            "value": "5e-3[m]"
+          },
+          "ds5": {
+            "value": "5e-3[m]"
+          },
+          "ks_mat": {
+            "value": "from_mat"
+          },
+          "ks": {
+            "value": "0"
+          },
+          "rhos_mat": {
+            "value": "from_mat"
+          },
+          "rhos": {
+            "value": "0"
+          },
+          "Cp_s_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s": {
+            "value": "0"
+          },
+          "ks1_mat": {
+            "value": "from_mat"
+          },
+          "ks1": {
+            "value": "0"
+          },
+          "ks2_mat": {
+            "value": "from_mat"
+          },
+          "ks2": {
+            "value": "0"
+          },
+          "ks3_mat": {
+            "value": "from_mat"
+          },
+          "ks3": {
+            "value": "0"
+          },
+          "ks4_mat": {
+            "value": "from_mat"
+          },
+          "ks4": {
+            "value": "0"
+          },
+          "ks5_mat": {
+            "value": "from_mat"
+          },
+          "ks5": {
+            "value": "0"
+          },
+          "SolidMaterial1": {
+            "value": "dommat"
+          },
+          "SolidMaterial2": {
+            "value": "dommat"
+          },
+          "SolidMaterial3": {
+            "value": "dommat"
+          },
+          "SolidMaterial4": {
+            "value": "dommat"
+          },
+          "SolidMaterial5": {
+            "value": "dommat"
+          },
+          "rhos1_mat": {
+            "value": "from_mat"
+          },
+          "rhos1": {
+            "value": "0"
+          },
+          "Cp_s1_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s1": {
+            "value": "0"
+          },
+          "rhos2_mat": {
+            "value": "from_mat"
+          },
+          "rhos2": {
+            "value": "0"
+          },
+          "Cp_s2_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s2": {
+            "value": "0"
+          },
+          "rhos3_mat": {
+            "value": "from_mat"
+          },
+          "rhos3": {
+            "value": "0"
+          },
+          "Cp_s3_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s3": {
+            "value": "0"
+          },
+          "rhos4_mat": {
+            "value": "from_mat"
+          },
+          "rhos4": {
+            "value": "0"
+          },
+          "Cp_s4_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s4": {
+            "value": "0"
+          },
+          "rhos5_mat": {
+            "value": "from_mat"
+          },
+          "rhos5": {
+            "value": "0"
+          },
+          "Cp_s5_mat": {
+            "value": "from_mat"
+          },
+          "Cp_s5": {
+            "value": "0"
+          },
+          "pref_src": {
+            "value": "userdef"
+          },
+          "pref": {
+            "value": "1[atm]"
+          },
+          "minput_strainreferencetemperature_src": {
+            "value": "fromCommonDef"
+          },
+          "minput_strainreferencetemperature": {
+            "value": "293.15[K]"
+          },
+          "editModelInputs": {
+            "value": "0"
+          },
+          "Nel": {
+            "value": "2"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "minput_temperature_src": {
+            "value": "userdef"
+          },
+          "minput_temperature": {
+            "value": "293.15[K]"
+          },
+          "minput_pressure_src": {
+            "value": "userdef"
+          },
+          "minput_pressure": {
+            "value": "1[atm]"
+          },
+          "minput_electricfield_src": {
+            "value": "userdef"
+          },
+          "minput_electricfield": {
+            "value": "0"
+          },
+          "minput_magneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfield": {
+            "value": "0"
+          },
+          "minput_magneticfluxdensity_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfluxdensity": {
+            "value": "0"
+          },
+          "minput_velocity_src": {
+            "value": "userdef"
+          },
+          "minput_velocity": {
+            "value": "0"
+          },
+          "minput_frequency_src": {
+            "value": "userdef"
+          },
+          "minput_frequency": {
+            "value": "root.freq"
+          },
+          "minput_stress_src": {
+            "value": "userdef"
+          },
+          "minput_stress": {
+            "value": "0"
+          },
+          "minput_effectiveplasticstrain_src": {
+            "value": "userdef"
+          },
+          "minput_effectiveplasticstrain": {
+            "value": "0"
+          },
+          "minput_concentration_src": {
+            "value": "userdef"
+          },
+          "minput_concentration": {
+            "value": "0"
+          },
+          "minput_numberdensity_src": {
+            "value": "userdef"
+          },
+          "minput_numberdensity": {
+            "value": "0"
+          },
+          "minput_relativehumidity_src": {
+            "value": "userdef"
+          },
+          "minput_relativehumidity": {
+            "value": "0"
+          },
+          "minput_currentdensity_src": {
+            "value": "userdef"
+          },
+          "minput_currentdensity": {
+            "value": "0"
+          },
+          "minput_shiftedmagneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_shiftedmagneticfield": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 90
+      },
+      "Symmetry": {
+        "status": "ok",
+        "type": "Symmetry",
+        "parameters": {
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 3
+      }
+    },
+    "feature_count": 8,
+    "working_count": 8
+  },
+  "solid": {
+    "java_name": "SolidMechanics",
+    "category": "structural_mechanics",
+    "features": {
+      "Fixed": {
+        "status": "ok",
+        "type": "Fixed",
+        "parameters": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "nodal"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "nodal"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 7
+      },
+      "Free": {
+        "status": "ok",
+        "type": "Free",
+        "parameters": {
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 3
+      },
+      "BoundaryLoad": {
+        "status": "ok",
+        "type": "BoundaryLoad",
+        "parameters": {
+          "ShowEdgetoFaceValueProvider": {
+            "value": "0"
+          },
+          "forceType": {
+            "value": "ForceArea"
+          },
+          "EdgeToFaceList": {
+            "value": "LowestNumber"
+          },
+          "pressure": {
+            "value": "0"
+          },
+          "forceReferenceVolume_src": {
+            "value": "userdef"
+          },
+          "forceReferenceVolume": {
+            "value": "0"
+          },
+          "forceDeformedVolume_src": {
+            "value": "userdef"
+          },
+          "forceDeformedVolume": {
+            "value": "0"
+          },
+          "forceReferenceArea_src": {
+            "value": "userdef"
+          },
+          "forceReferenceArea": {
+            "value": "0"
+          },
+          "forceDeformedArea_src": {
+            "value": "userdef"
+          },
+          "forceDeformedArea": {
+            "value": "0"
+          },
+          "forceReferenceLength_src": {
+            "value": "userdef"
+          },
+          "forceReferenceLength": {
+            "value": "0"
+          },
+          "forceDeformedLength_src": {
+            "value": "userdef"
+          },
+          "forceDeformedLength": {
+            "value": "0"
+          },
+          "forcePoint_src": {
+            "value": "userdef"
+          },
+          "forcePoint": {
+            "value": "0"
+          },
+          "force_src": {
+            "value": "userdef"
+          },
+          "force": {
+            "value": "0"
+          },
+          "F": {
+            "value": "0"
+          },
+          "M": {
+            "value": "0"
+          },
+          "x_a": {
+            "value": "0"
+          },
+          "xaType": {
+            "value": "Centroid"
+          },
+          "tractionType": {
+            "value": "Beam"
+          },
+          "q1": {
+            "value": "1"
+          },
+          "q2": {
+            "value": "0"
+          },
+          "q3": {
+            "value": "0"
+          },
+          "q4": {
+            "value": "solid.tbou.x2/solid.tbou.lc"
+          },
+          "q5": {
+            "value": "solid.tbou.x3/solid.tbou.lc"
+          },
+          "q6": {
+            "value": "0"
+          },
+          "weight": {
+            "value": "(sqrt((solid.tbou.x2^2)+(solid.tbou.x3^2)))<=solid.tbou.lc"
+          },
+          "rw": {
+            "value": "0"
+          },
+          "weightType": {
+            "value": "None"
+          },
+          "nsym": {
+            "value": "0"
+          },
+          "xs": {
+            "value": "0"
+          },
+          "symmetryType": {
+            "value": "None"
+          },
+          "treatasdeadload": {
+            "value": "0"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "harmonicPerturbation": {
+            "value": "0"
+          },
+          "loadGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "ShowEdgetoFaceValueProvider": {
+            "value": "0"
+          },
+          "forceType": {
+            "value": "ForceArea"
+          },
+          "EdgeToFaceList": {
+            "value": "LowestNumber"
+          },
+          "pressure": {
+            "value": "0"
+          },
+          "forceReferenceVolume_src": {
+            "value": "userdef"
+          },
+          "forceReferenceVolume": {
+            "value": "0"
+          },
+          "forceDeformedVolume_src": {
+            "value": "userdef"
+          },
+          "forceDeformedVolume": {
+            "value": "0"
+          },
+          "forceReferenceArea_src": {
+            "value": "userdef"
+          },
+          "forceReferenceArea": {
+            "value": "0"
+          },
+          "forceDeformedArea_src": {
+            "value": "userdef"
+          },
+          "forceDeformedArea": {
+            "value": "0"
+          },
+          "forceReferenceLength_src": {
+            "value": "userdef"
+          },
+          "forceReferenceLength": {
+            "value": "0"
+          },
+          "forceDeformedLength_src": {
+            "value": "userdef"
+          },
+          "forceDeformedLength": {
+            "value": "0"
+          },
+          "forcePoint_src": {
+            "value": "userdef"
+          },
+          "forcePoint": {
+            "value": "0"
+          },
+          "force_src": {
+            "value": "userdef"
+          },
+          "force": {
+            "value": "0"
+          },
+          "F": {
+            "value": "0"
+          },
+          "M": {
+            "value": "0"
+          },
+          "x_a": {
+            "value": "0"
+          },
+          "xaType": {
+            "value": "Centroid"
+          },
+          "tractionType": {
+            "value": "Beam"
+          },
+          "q1": {
+            "value": "1"
+          },
+          "q2": {
+            "value": "0"
+          },
+          "q3": {
+            "value": "0"
+          },
+          "q4": {
+            "value": "solid.tbou.x2/solid.tbou.lc"
+          },
+          "q5": {
+            "value": "solid.tbou.x3/solid.tbou.lc"
+          },
+          "q6": {
+            "value": "0"
+          },
+          "weight": {
+            "value": "(sqrt((solid.tbou.x2^2)+(solid.tbou.x3^2)))<=solid.tbou.lc"
+          },
+          "rw": {
+            "value": "0"
+          },
+          "weightType": {
+            "value": "None"
+          },
+          "nsym": {
+            "value": "0"
+          },
+          "xs": {
+            "value": "0"
+          },
+          "symmetryType": {
+            "value": "None"
+          },
+          "treatasdeadload": {
+            "value": "0"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "harmonicPerturbation": {
+            "value": "0"
+          },
+          "loadGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 44
+      },
+      "Roller": {
+        "status": "ok",
+        "type": "Roller",
+        "parameters": {
+          "NormalChoice": {
+            "value": "AlongNormal"
+          },
+          "NormalAxis": {
+            "value": "xAxis"
+          },
+          "AxisOfSymmetry": {
+            "value": "zAxis"
+          },
+          "en": {
+            "value": "0"
+          },
+          "es": {
+            "value": "0"
+          },
+          "Xcc": {
+            "value": "0"
+          },
+          "Xcs": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "NormalChoice": {
+            "value": "AlongNormal"
+          },
+          "NormalAxis": {
+            "value": "xAxis"
+          },
+          "AxisOfSymmetry": {
+            "value": "zAxis"
+          },
+          "en": {
+            "value": "0"
+          },
+          "es": {
+            "value": "0"
+          },
+          "Xcc": {
+            "value": "0"
+          },
+          "Xcs": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 15
+      },
+      "RigidConnector": {
+        "status": "ok",
+        "type": "RigidConnector",
+        "parameters": {
+          "FeatureType": {
+            "value": "RigidConnector"
+          },
+          "ConnectionType": {
+            "value": "RigidType"
+          },
+          "CenterOfRotationType": {
+            "value": "automatic"
+          },
+          "xc": {
+            "value": "0"
+          },
+          "Xc": {
+            "value": "0"
+          },
+          "EntityLevel": {
+            "value": "Boundary"
+          },
+          "Direction": {
+            "value": "0"
+          },
+          "U0": {
+            "value": "0"
+          },
+          "RotationType": {
+            "value": "FreeGroup"
+          },
+          "ConstrainedRotation": {
+            "value": "0"
+          },
+          "Omega": {
+            "value": "0"
+          },
+          "PrescribedRotationalMotionThrough": {
+            "value": "Rotation"
+          },
+          "phi0": {
+            "value": "0"
+          },
+          "omega0": {
+            "value": "0"
+          },
+          "releaseCoordSys": {
+            "value": "GlobalSystem"
+          },
+          "freeDisp": {
+            "value": "0"
+          },
+          "freeRot": {
+            "value": "0"
+          },
+          "WeakConstraints": {
+            "value": "0"
+          },
+          "UnidirectionalConstraints": {
+            "value": "0"
+          },
+          "Include_offset": {
+            "value": "0"
+          },
+          "x_off": {
+            "value": "0"
+          },
+          "SymmetricFormulation": {
+            "value": "0"
+          },
+          "RigSolWeakConstraints": {
+            "value": "0"
+          },
+          "CoupledRC": {
+            "value": "None"
+          },
+          "CheckSingular": {
+            "value": "1"
+          },
+          "addRotationalStiffness": {
+            "value": "0"
+          },
+          "k_rot": {
+            "value": "(1e-8*solid.trig.Eequ)*(solid.trig.geomsize^3)"
+          },
+          "groupODEs": {
+            "value": "fromInterface"
+          },
+          "hasSpringFoundation": {
+            "value": "False"
+          },
+          "hasPresribedRot": {
+            "value": "False"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "loadGroup": {
+            "value": "default"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          }
+        },
+        "properties": {
+          "FeatureType": {
+            "value": "RigidConnector"
+          },
+          "ConnectionType": {
+            "value": "RigidType"
+          },
+          "CenterOfRotationType": {
+            "value": "automatic"
+          },
+          "xc": {
+            "value": "0"
+          },
+          "Xc": {
+            "value": "0"
+          },
+          "EntityLevel": {
+            "value": "Boundary"
+          },
+          "Direction": {
+            "value": "0"
+          },
+          "U0": {
+            "value": "0"
+          },
+          "RotationType": {
+            "value": "FreeGroup"
+          },
+          "ConstrainedRotation": {
+            "value": "0"
+          },
+          "Omega": {
+            "value": "0"
+          },
+          "PrescribedRotationalMotionThrough": {
+            "value": "Rotation"
+          },
+          "phi0": {
+            "value": "0"
+          },
+          "omega0": {
+            "value": "0"
+          },
+          "releaseCoordSys": {
+            "value": "GlobalSystem"
+          },
+          "freeDisp": {
+            "value": "0"
+          },
+          "freeRot": {
+            "value": "0"
+          },
+          "WeakConstraints": {
+            "value": "0"
+          },
+          "UnidirectionalConstraints": {
+            "value": "0"
+          },
+          "Include_offset": {
+            "value": "0"
+          },
+          "x_off": {
+            "value": "0"
+          },
+          "SymmetricFormulation": {
+            "value": "0"
+          },
+          "RigSolWeakConstraints": {
+            "value": "0"
+          },
+          "CoupledRC": {
+            "value": "None"
+          },
+          "CheckSingular": {
+            "value": "1"
+          },
+          "addRotationalStiffness": {
+            "value": "0"
+          },
+          "k_rot": {
+            "value": "(1e-8*solid.trig.Eequ)*(solid.trig.geomsize^3)"
+          },
+          "groupODEs": {
+            "value": "fromInterface"
+          },
+          "hasSpringFoundation": {
+            "value": "False"
+          },
+          "hasPresribedRot": {
+            "value": "False"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "loadGroup": {
+            "value": "default"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          }
+        },
+        "parameter_count": 35
+      },
+      "Contact": {
+        "status": "ok",
+        "type": "Contact",
+        "parameters": {
+          "ContactMethodCtrl": {
+            "value": "AugmentedLagrange"
+          },
+          "E_char": {
+            "value": "solid.Eequ"
+          },
+          "pn": {
+            "value": "((min(1e-3*(5^niterCMP),1))*solid.tcon.E_char)/solid.hmin_dst"
+          },
+          "penaltyCtrl": {
+            "value": "Preset"
+          },
+          "tunedFor": {
+            "value": "Stability"
+          },
+          "pfm": {
+            "value": "1"
+          },
+          "useRelaxation": {
+            "value": "Always"
+          },
+          "irlx": {
+            "value": "5e-3"
+          },
+          "nRelax": {
+            "value": "4"
+          },
+          "norelax": {
+            "value": "0"
+          },
+          "pn_penalty": {
+            "value": "solid.tcon.E_char/solid.hmin_dst"
+          },
+          "pressureOffsetCtrl": {
+            "value": "0"
+          },
+          "T_0": {
+            "value": "0"
+          },
+          "useCutback": {
+            "value": "0"
+          },
+          "doCutback": {
+            "value": "0"
+          },
+          "offset": {
+            "value": "0"
+          },
+          "source_offset": {
+            "value": "0"
+          },
+          "zeroInitGap": {
+            "value": "0"
+          },
+          "Tn_init": {
+            "value": "0"
+          },
+          "order_Tn": {
+            "value": "1"
+          },
+          "ContactTolType": {
+            "value": "Automatic"
+          },
+          "tolcontact": {
+            "value": "0.017320508075688773*1e-4"
+          },
+          "splitSegStep": {
+            "value": "0"
+          },
+          "isContactLog": {
+            "value": "0"
+          },
+          "storeEnergy": {
+            "value": "0"
+          },
+          "pairSelection": {
+            "value": "list"
+          },
+          "pairs": {
+            "value": "?"
+          },
+          "pairsList": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          }
+        },
+        "properties": {
+          "ContactMethodCtrl": {
+            "value": "AugmentedLagrange"
+          },
+          "E_char": {
+            "value": "solid.Eequ"
+          },
+          "pn": {
+            "value": "((min(1e-3*(5^niterCMP),1))*solid.tcon.E_char)/solid.hmin_dst"
+          },
+          "penaltyCtrl": {
+            "value": "Preset"
+          },
+          "tunedFor": {
+            "value": "Stability"
+          },
+          "pfm": {
+            "value": "1"
+          },
+          "useRelaxation": {
+            "value": "Always"
+          },
+          "irlx": {
+            "value": "5e-3"
+          },
+          "nRelax": {
+            "value": "4"
+          },
+          "norelax": {
+            "value": "0"
+          },
+          "pn_penalty": {
+            "value": "solid.tcon.E_char/solid.hmin_dst"
+          },
+          "pressureOffsetCtrl": {
+            "value": "0"
+          },
+          "T_0": {
+            "value": "0"
+          },
+          "useCutback": {
+            "value": "0"
+          },
+          "doCutback": {
+            "value": "0"
+          },
+          "offset": {
+            "value": "0"
+          },
+          "source_offset": {
+            "value": "0"
+          },
+          "zeroInitGap": {
+            "value": "0"
+          },
+          "Tn_init": {
+            "value": "0"
+          },
+          "order_Tn": {
+            "value": "1"
+          },
+          "ContactTolType": {
+            "value": "Automatic"
+          },
+          "tolcontact": {
+            "value": "0.017320508075688773*1e-4"
+          },
+          "splitSegStep": {
+            "value": "0"
+          },
+          "isContactLog": {
+            "value": "0"
+          },
+          "storeEnergy": {
+            "value": "0"
+          },
+          "pairSelection": {
+            "value": "list"
+          },
+          "pairs": {
+            "value": "?"
+          },
+          "pairsList": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          }
+        },
+        "parameter_count": 30
+      },
+      "ThinElasticLayer": {
+        "status": "ok",
+        "type": "ThinElasticLayer",
+        "parameters": {
+          "SpringType": {
+            "value": "kPerArea"
+          },
+          "kPerVolume": {
+            "value": "0"
+          },
+          "kPerArea": {
+            "value": "0"
+          },
+          "kPerLine": {
+            "value": "0"
+          },
+          "kTot": {
+            "value": "0"
+          },
+          "kSpring": {
+            "value": "0"
+          },
+          "FDefPerVolume": {
+            "value": "0[N/m^4]*solid.uspring1_tthi"
+          },
+          "FDefPerArea": {
+            "value": "0[N/m^3]*solid.uspring1_tthi"
+          },
+          "FDefPerLine": {
+            "value": "0[N/m^2]*solid.uspring1_tthi"
+          },
+          "FDefTot": {
+            "value": "0[N/m]*solid.uspring1_tthi"
+          },
+          "FDef": {
+            "value": "0[N/m]*solid.uspring1_tthi"
+          },
+          "IsotropicOption": {
+            "value": "Enu"
+          },
+          "ds": {
+            "value": "0"
+          },
+          "Es_mat": {
+            "value": "from_mat"
+          },
+          "Es": {
+            "value": "0"
+          },
+          "nus_mat": {
+            "value": "from_mat"
+          },
+          "nus": {
+            "value": "0"
+          },
+          "Ks_mat": {
+            "value": "from_mat"
+          },
+          "Ks": {
+            "value": "0"
+          },
+          "Gs_mat": {
+            "value": "from_mat"
+          },
+          "Gs": {
+            "value": "0"
+          },
+          "mTot": {
+            "value": "0"
+          },
+          "mPerArea": {
+            "value": "0"
+          },
+          "mPerLine": {
+            "value": "0"
+          },
+          "rhos_mat": {
+            "value": "from_mat"
+          },
+          "rhos": {
+            "value": "0"
+          },
+          "LossFactorType": {
+            "value": "Scalar"
+          },
+          "eta_s": {
+            "value": "0"
+          },
+          "eta_f": {
+            "value": "0"
+          },
+          "eta_k": {
+            "value": "0"
+          },
+          "ViscousType": {
+            "value": "DampPerArea"
+          },
+          "DampPerVolume": {
+            "value": "0"
+          },
+          "DampPerArea": {
+            "value": "0"
+          },
+          "DampPerLine": {
+            "value": "0"
+          },
+          "DampTot": {
+            "value": "0"
+          },
+          "CalculateDissipationEnergy": {
+            "value": "0"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "SpringType": {
+            "value": "kPerArea"
+          },
+          "kPerVolume": {
+            "value": "0"
+          },
+          "kPerArea": {
+            "value": "0"
+          },
+          "kPerLine": {
+            "value": "0"
+          },
+          "kTot": {
+            "value": "0"
+          },
+          "kSpring": {
+            "value": "0"
+          },
+          "FDefPerVolume": {
+            "value": "0[N/m^4]*solid.uspring1_tthi"
+          },
+          "FDefPerArea": {
+            "value": "0[N/m^3]*solid.uspring1_tthi"
+          },
+          "FDefPerLine": {
+            "value": "0[N/m^2]*solid.uspring1_tthi"
+          },
+          "FDefTot": {
+            "value": "0[N/m]*solid.uspring1_tthi"
+          },
+          "FDef": {
+            "value": "0[N/m]*solid.uspring1_tthi"
+          },
+          "IsotropicOption": {
+            "value": "Enu"
+          },
+          "ds": {
+            "value": "0"
+          },
+          "Es_mat": {
+            "value": "from_mat"
+          },
+          "Es": {
+            "value": "0"
+          },
+          "nus_mat": {
+            "value": "from_mat"
+          },
+          "nus": {
+            "value": "0"
+          },
+          "Ks_mat": {
+            "value": "from_mat"
+          },
+          "Ks": {
+            "value": "0"
+          },
+          "Gs_mat": {
+            "value": "from_mat"
+          },
+          "Gs": {
+            "value": "0"
+          },
+          "mTot": {
+            "value": "0"
+          },
+          "mPerArea": {
+            "value": "0"
+          },
+          "mPerLine": {
+            "value": "0"
+          },
+          "rhos_mat": {
+            "value": "from_mat"
+          },
+          "rhos": {
+            "value": "0"
+          },
+          "LossFactorType": {
+            "value": "Scalar"
+          },
+          "eta_s": {
+            "value": "0"
+          },
+          "eta_f": {
+            "value": "0"
+          },
+          "eta_k": {
+            "value": "0"
+          },
+          "ViscousType": {
+            "value": "DampPerArea"
+          },
+          "DampPerVolume": {
+            "value": "0"
+          },
+          "DampPerArea": {
+            "value": "0"
+          },
+          "DampPerLine": {
+            "value": "0"
+          },
+          "DampTot": {
+            "value": "0"
+          },
+          "CalculateDissipationEnergy": {
+            "value": "0"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "constraintGroup": {
+            "value": "default"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 41
+      }
+    },
+    "feature_count": 7,
+    "working_count": 7
+  },
+  "spf": {
+    "java_name": "LaminarFlow",
+    "category": "fluid_dynamics",
+    "features": {
+      "Inlet": {
+        "status": "ok",
+        "type": "Inlet",
+        "parameters": {
+          "BoundaryCondition": {
+            "value": "Velocity"
+          },
+          "ComponentWise": {
+            "value": "NormalInflowVelocity"
+          },
+          "U0in": {
+            "value": "0"
+          },
+          "u0": {
+            "value": "0"
+          },
+          "p0": {
+            "value": "0"
+          },
+          "LaminarInflowOption": {
+            "value": "Uav"
+          },
+          "Uav": {
+            "value": "0"
+          },
+          "V0": {
+            "value": "0"
+          },
+          "p0_entr": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximationIO": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressureIO": {
+            "value": "1"
+          },
+          "Lentr": {
+            "value": "1"
+          },
+          "ConstrainEndPointsToZero": {
+            "value": "0"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "MassFlowType": {
+            "value": "MassFlowRate"
+          },
+          "mfr": {
+            "value": "1e-5[kg/s]"
+          },
+          "StandardFlowRateDefinedBy": {
+            "value": "StandardRho"
+          },
+          "stdmfr": {
+            "value": "1e-6[m^3/s]"
+          },
+          "mnst": {
+            "value": "0.0224136[m^3/mol]"
+          },
+          "Pst": {
+            "value": "1[atm]"
+          },
+          "Tst": {
+            "value": "273.15[K]"
+          },
+          "sccmmfr": {
+            "value": "100"
+          },
+          "Mf_src": {
+            "value": "userdef"
+          },
+          "Mf": {
+            "value": "0"
+          },
+          "Mn_src": {
+            "value": "userdef"
+          },
+          "Mn": {
+            "value": "0.032[kg/mol]"
+          },
+          "RANSVarOption": {
+            "value": "SpecifyTurbulentLengthScaleAndIntensity"
+          },
+          "RANSAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "IT": {
+            "value": "spf.IT_init"
+          },
+          "LT": {
+            "value": "spf.LT_init"
+          },
+          "Uref": {
+            "value": "1[m/s]"
+          },
+          "k0": {
+            "value": "spf.k0_init"
+          },
+          "ep0": {
+            "value": "spf.ep0_init"
+          },
+          "om0": {
+            "value": "spf.om0_init"
+          },
+          "nutilde0": {
+            "value": "3*spf.nu"
+          },
+          "zeta0": {
+            "value": "spf.zeta0_init"
+          },
+          "zeta0_aniso": {
+            "value": "2/3"
+          },
+          "alpha0": {
+            "value": "spf.alpha0_init"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "BoundaryCondition": {
+            "value": "Velocity"
+          },
+          "ComponentWise": {
+            "value": "NormalInflowVelocity"
+          },
+          "U0in": {
+            "value": "0"
+          },
+          "u0": {
+            "value": "0"
+          },
+          "p0": {
+            "value": "0"
+          },
+          "LaminarInflowOption": {
+            "value": "Uav"
+          },
+          "Uav": {
+            "value": "0"
+          },
+          "V0": {
+            "value": "0"
+          },
+          "p0_entr": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximationIO": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressureIO": {
+            "value": "1"
+          },
+          "Lentr": {
+            "value": "1"
+          },
+          "ConstrainEndPointsToZero": {
+            "value": "0"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "MassFlowType": {
+            "value": "MassFlowRate"
+          },
+          "mfr": {
+            "value": "1e-5[kg/s]"
+          },
+          "StandardFlowRateDefinedBy": {
+            "value": "StandardRho"
+          },
+          "stdmfr": {
+            "value": "1e-6[m^3/s]"
+          },
+          "mnst": {
+            "value": "0.0224136[m^3/mol]"
+          },
+          "Pst": {
+            "value": "1[atm]"
+          },
+          "Tst": {
+            "value": "273.15[K]"
+          },
+          "sccmmfr": {
+            "value": "100"
+          },
+          "Mf_src": {
+            "value": "userdef"
+          },
+          "Mf": {
+            "value": "0"
+          },
+          "Mn_src": {
+            "value": "userdef"
+          },
+          "Mn": {
+            "value": "0.032[kg/mol]"
+          },
+          "RANSVarOption": {
+            "value": "SpecifyTurbulentLengthScaleAndIntensity"
+          },
+          "RANSAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "IT": {
+            "value": "spf.IT_init"
+          },
+          "LT": {
+            "value": "spf.LT_init"
+          },
+          "Uref": {
+            "value": "1[m/s]"
+          },
+          "k0": {
+            "value": "spf.k0_init"
+          },
+          "ep0": {
+            "value": "spf.ep0_init"
+          },
+          "om0": {
+            "value": "spf.om0_init"
+          },
+          "nutilde0": {
+            "value": "3*spf.nu"
+          },
+          "zeta0": {
+            "value": "spf.zeta0_init"
+          },
+          "zeta0_aniso": {
+            "value": "2/3"
+          },
+          "alpha0": {
+            "value": "spf.alpha0_init"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 44
+      },
+      "Outlet": {
+        "status": "ok",
+        "type": "Outlet",
+        "parameters": {
+          "BoundaryCondition": {
+            "value": "PressureNoViscousStress"
+          },
+          "ComponentWise": {
+            "value": "NormalOutflowVelocity"
+          },
+          "U0out": {
+            "value": "0"
+          },
+          "u0": {
+            "value": "0"
+          },
+          "p0": {
+            "value": "0"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "LaminarOutflowOption": {
+            "value": "Uav"
+          },
+          "Uav": {
+            "value": "0"
+          },
+          "V0": {
+            "value": "0"
+          },
+          "Lexit": {
+            "value": "1"
+          },
+          "p0_exit": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximationIO": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressureIO": {
+            "value": "1"
+          },
+          "ConstrainEndPointsToZero": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "BoundaryCondition": {
+            "value": "PressureNoViscousStress"
+          },
+          "ComponentWise": {
+            "value": "NormalOutflowVelocity"
+          },
+          "U0out": {
+            "value": "0"
+          },
+          "u0": {
+            "value": "0"
+          },
+          "p0": {
+            "value": "0"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "LaminarOutflowOption": {
+            "value": "Uav"
+          },
+          "Uav": {
+            "value": "0"
+          },
+          "V0": {
+            "value": "0"
+          },
+          "Lexit": {
+            "value": "1"
+          },
+          "p0_exit": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximationIO": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressureIO": {
+            "value": "1"
+          },
+          "ConstrainEndPointsToZero": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 20
+      },
+      "Wall": {
+        "status": "ok",
+        "type": "WallBC",
+        "parameters": {
+          "BoundaryCondition": {
+            "value": "NoSlip"
+          },
+          "uleak": {
+            "value": "0"
+          },
+          "UseViscousSlip": {
+            "value": "0"
+          },
+          "UseThermalCreep": {
+            "value": "0"
+          },
+          "SlipLengthOption": {
+            "value": "userdef"
+          },
+          "Ls": {
+            "value": "1e-7[m]"
+          },
+          "alphav": {
+            "value": "0.9"
+          },
+          "lambda": {
+            "value": "1e-6[m]"
+          },
+          "sigmat": {
+            "value": "0.75"
+          },
+          "ElectroosmoticOption": {
+            "value": "userdef"
+          },
+          "mueo": {
+            "value": "7e-8[m^2/(V*s)]"
+          },
+          "zeta": {
+            "value": "(-0.1)[V]"
+          },
+          "epsilonr": {
+            "value": "80"
+          },
+          "T_src": {
+            "value": "userdef"
+          },
+          "T": {
+            "value": "293.15[K]"
+          },
+          "E_src": {
+            "value": "userdef"
+          },
+          "E": {
+            "value": "0"
+          },
+          "utr": {
+            "value": "0"
+          },
+          "uvwwall": {
+            "value": "0"
+          },
+          "SlidingWall": {
+            "value": "0"
+          },
+          "TranslationalVelocityOption": {
+            "value": "AutomaticFromFrame"
+          },
+          "constraintOptions": {
+            "value": "auto"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "ApplyWallRoughness": {
+            "value": "0"
+          },
+          "RoughnessModel": {
+            "value": "SandRoughness"
+          },
+          "kseq": {
+            "value": "3.2[um]"
+          },
+          "ks": {
+            "value": "3.2[um]"
+          },
+          "Cs": {
+            "value": "0.26"
+          },
+          "NavierSlip": {
+            "value": "hmin"
+          },
+          "beta": {
+            "value": "1[mm]"
+          },
+          "beta_factor": {
+            "value": "0.5"
+          },
+          "tau_ref": {
+            "value": "1[N/m^2]"
+          },
+          "m": {
+            "value": "1"
+          },
+          "IncludeUtrInNavierSlipForce": {
+            "value": "0"
+          },
+          "tau_y": {
+            "value": "1[N/m^2]"
+          },
+          "k1": {
+            "value": "1[m/s]"
+          },
+          "k2": {
+            "value": "1[1/Pa]"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "BoundaryCondition": {
+            "value": "NoSlip"
+          },
+          "uleak": {
+            "value": "0"
+          },
+          "UseViscousSlip": {
+            "value": "0"
+          },
+          "UseThermalCreep": {
+            "value": "0"
+          },
+          "SlipLengthOption": {
+            "value": "userdef"
+          },
+          "Ls": {
+            "value": "1e-7[m]"
+          },
+          "alphav": {
+            "value": "0.9"
+          },
+          "lambda": {
+            "value": "1e-6[m]"
+          },
+          "sigmat": {
+            "value": "0.75"
+          },
+          "ElectroosmoticOption": {
+            "value": "userdef"
+          },
+          "mueo": {
+            "value": "7e-8[m^2/(V*s)]"
+          },
+          "zeta": {
+            "value": "(-0.1)[V]"
+          },
+          "epsilonr": {
+            "value": "80"
+          },
+          "T_src": {
+            "value": "userdef"
+          },
+          "T": {
+            "value": "293.15[K]"
+          },
+          "E_src": {
+            "value": "userdef"
+          },
+          "E": {
+            "value": "0"
+          },
+          "utr": {
+            "value": "0"
+          },
+          "uvwwall": {
+            "value": "0"
+          },
+          "SlidingWall": {
+            "value": "0"
+          },
+          "TranslationalVelocityOption": {
+            "value": "AutomaticFromFrame"
+          },
+          "constraintOptions": {
+            "value": "auto"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "ApplyWallRoughness": {
+            "value": "0"
+          },
+          "RoughnessModel": {
+            "value": "SandRoughness"
+          },
+          "kseq": {
+            "value": "3.2[um]"
+          },
+          "ks": {
+            "value": "3.2[um]"
+          },
+          "Cs": {
+            "value": "0.26"
+          },
+          "NavierSlip": {
+            "value": "hmin"
+          },
+          "beta": {
+            "value": "1[mm]"
+          },
+          "beta_factor": {
+            "value": "0.5"
+          },
+          "tau_ref": {
+            "value": "1[N/m^2]"
+          },
+          "m": {
+            "value": "1"
+          },
+          "IncludeUtrInNavierSlipForce": {
+            "value": "0"
+          },
+          "tau_y": {
+            "value": "1[N/m^2]"
+          },
+          "k1": {
+            "value": "1[m/s]"
+          },
+          "k2": {
+            "value": "1[1/Pa]"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 41
+      },
+      "Symmetry": {
+        "status": "ok",
+        "type": "Symmetry",
+        "parameters": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 6
+      },
+      "OpenBoundary": {
+        "status": "ok",
+        "type": "OpenBoundary",
+        "parameters": {
+          "BoundaryCondition": {
+            "value": "NormalStress"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximation": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressure": {
+            "value": "1"
+          },
+          "RANSVarOption": {
+            "value": "SpecifyTurbulentLengthScaleAndIntensity"
+          },
+          "RANSAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "IT_list": {
+            "value": "user_defined"
+          },
+          "LT_list": {
+            "value": "user_defined"
+          },
+          "IT": {
+            "value": "spf.IT_init"
+          },
+          "LT": {
+            "value": "spf.LT_init"
+          },
+          "Uref": {
+            "value": "1[m/s]"
+          },
+          "k0": {
+            "value": "spf.k0_init"
+          },
+          "ep0": {
+            "value": "spf.ep0_init"
+          },
+          "om0": {
+            "value": "spf.om0_init"
+          },
+          "nutilde0": {
+            "value": "3*spf.nu"
+          },
+          "zeta0": {
+            "value": "spf.zeta0_init"
+          },
+          "zeta0_aniso": {
+            "value": "2/3"
+          },
+          "alpha0": {
+            "value": "spf.alpha0_init"
+          },
+          "gamma0": {
+            "value": "spf.gamma0_init"
+          },
+          "N": {
+            "value": "100"
+          },
+          "useRandomSeed": {
+            "value": "1"
+          },
+          "phys.randomSeed": {
+            "value": "113013"
+          },
+          "RSMAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "R0": {
+            "value": "(2/3)*spf.k0_init"
+          },
+          "a0": {
+            "value": "0"
+          },
+          "xi0": {
+            "value": "1"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "BoundaryCondition": {
+            "value": "NormalStress"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximation": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressure": {
+            "value": "1"
+          },
+          "RANSVarOption": {
+            "value": "SpecifyTurbulentLengthScaleAndIntensity"
+          },
+          "RANSAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "IT_list": {
+            "value": "user_defined"
+          },
+          "LT_list": {
+            "value": "user_defined"
+          },
+          "IT": {
+            "value": "spf.IT_init"
+          },
+          "LT": {
+            "value": "spf.LT_init"
+          },
+          "Uref": {
+            "value": "1[m/s]"
+          },
+          "k0": {
+            "value": "spf.k0_init"
+          },
+          "ep0": {
+            "value": "spf.ep0_init"
+          },
+          "om0": {
+            "value": "spf.om0_init"
+          },
+          "nutilde0": {
+            "value": "3*spf.nu"
+          },
+          "zeta0": {
+            "value": "spf.zeta0_init"
+          },
+          "zeta0_aniso": {
+            "value": "2/3"
+          },
+          "alpha0": {
+            "value": "spf.alpha0_init"
+          },
+          "gamma0": {
+            "value": "spf.gamma0_init"
+          },
+          "N": {
+            "value": "100"
+          },
+          "useRandomSeed": {
+            "value": "1"
+          },
+          "phys.randomSeed": {
+            "value": "113013"
+          },
+          "RSMAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "R0": {
+            "value": "(2/3)*spf.k0_init"
+          },
+          "a0": {
+            "value": "0"
+          },
+          "xi0": {
+            "value": "1"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 29
+      },
+      "PeriodicFlowCondition": {
+        "status": "ok",
+        "type": "PeriodicFlowCondition",
+        "parameters": {
+          "PeriodicFlowConditionUserInput": {
+            "value": "PressureDifference"
+          },
+          "pdiff": {
+            "value": "0"
+          },
+          "mf": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "nitscheConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "TransformationMethod": {
+            "value": "automatic"
+          },
+          "manualDestinationSelection": {
+            "value": "0"
+          },
+          "splitPeriodicConditionSelections": {
+            "value": "0"
+          },
+          "TransformationMethod_dst": {
+            "value": "GlobalSystem"
+          },
+          "nonlinearEntities": {
+            "value": "?"
+          },
+          "meshSimilarity": {
+            "value": "off"
+          },
+          "meshSimilarityTol": {
+            "value": "1e-3"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          }
+        },
+        "properties": {
+          "PeriodicFlowConditionUserInput": {
+            "value": "PressureDifference"
+          },
+          "pdiff": {
+            "value": "0"
+          },
+          "mf": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "nitscheConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "TransformationMethod": {
+            "value": "automatic"
+          },
+          "manualDestinationSelection": {
+            "value": "0"
+          },
+          "splitPeriodicConditionSelections": {
+            "value": "0"
+          },
+          "TransformationMethod_dst": {
+            "value": "GlobalSystem"
+          },
+          "nonlinearEntities": {
+            "value": "?"
+          },
+          "meshSimilarity": {
+            "value": "off"
+          },
+          "meshSimilarityTol": {
+            "value": "1e-3"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          }
+        },
+        "parameter_count": 15
+      },
+      "VolumeForce": {
+        "status": "ok",
+        "type": "VolumeForce",
+        "parameters": {
+          "F_src": {
+            "value": "userdef"
+          },
+          "F": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "F_src": {
+            "value": "userdef"
+          },
+          "F": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 5
+      },
+      "FluidFluidInterface": {
+        "status": "ok",
+        "type": "FluidFluidInterface",
+        "parameters": {
+          "ReverseNormal": {
+            "value": "0"
+          },
+          "minput_temperature_src": {
+            "value": "fromCommonDef"
+          },
+          "minput_temperature": {
+            "value": "293.15[K]"
+          },
+          "editModelInputs": {
+            "value": "0"
+          },
+          "Mf_src": {
+            "value": "userdef"
+          },
+          "Mf": {
+            "value": "0[kg/(m^2*s)]"
+          },
+          "IncludeSurfaceTension": {
+            "value": "1"
+          },
+          "SurfaceTensionCoefficient": {
+            "value": "LibraryCoefficientLiquidGas"
+          },
+          "sigma": {
+            "value": "7e-2[N/m]"
+          },
+          "LibraryCoefficientLiquidGas": {
+            "value": "WaterAir"
+          },
+          "LibraryCoefficientLiquidLiquid": {
+            "value": "BenzeneWater20"
+          },
+          "minput_stress_src": {
+            "value": "userdef"
+          },
+          "minput_stress": {
+            "value": "0"
+          },
+          "minput_electricfield_src": {
+            "value": "userdef"
+          },
+          "minput_electricfield": {
+            "value": "0"
+          },
+          "minput_effectiveplasticstrain_src": {
+            "value": "userdef"
+          },
+          "minput_effectiveplasticstrain": {
+            "value": "0"
+          },
+          "minput_shiftedmagneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_shiftedmagneticfield": {
+            "value": "0"
+          },
+          "minput_concentration_src": {
+            "value": "userdef"
+          },
+          "minput_concentration": {
+            "value": "0"
+          },
+          "minput_pressure_src": {
+            "value": "userdef"
+          },
+          "minput_pressure": {
+            "value": "1[atm]"
+          },
+          "minput_velocity_src": {
+            "value": "userdef"
+          },
+          "minput_velocity": {
+            "value": "0"
+          },
+          "minput_magneticfluxdensity_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfluxdensity": {
+            "value": "0"
+          },
+          "minput_frequency_src": {
+            "value": "userdef"
+          },
+          "minput_frequency": {
+            "value": "root.freq"
+          },
+          "minput_numberdensity_src": {
+            "value": "userdef"
+          },
+          "minput_numberdensity": {
+            "value": "0"
+          },
+          "minput_relativehumidity_src": {
+            "value": "userdef"
+          },
+          "minput_relativehumidity": {
+            "value": "0"
+          },
+          "minput_magneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfield": {
+            "value": "0"
+          },
+          "minput_strainreferencetemperature_src": {
+            "value": "userdef"
+          },
+          "minput_strainreferencetemperature": {
+            "value": "293.15[K]"
+          },
+          "minput_currentdensity_src": {
+            "value": "userdef"
+          },
+          "minput_currentdensity": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "ReverseNormal": {
+            "value": "0"
+          },
+          "minput_temperature_src": {
+            "value": "fromCommonDef"
+          },
+          "minput_temperature": {
+            "value": "293.15[K]"
+          },
+          "editModelInputs": {
+            "value": "0"
+          },
+          "Mf_src": {
+            "value": "userdef"
+          },
+          "Mf": {
+            "value": "0[kg/(m^2*s)]"
+          },
+          "IncludeSurfaceTension": {
+            "value": "1"
+          },
+          "SurfaceTensionCoefficient": {
+            "value": "LibraryCoefficientLiquidGas"
+          },
+          "sigma": {
+            "value": "7e-2[N/m]"
+          },
+          "LibraryCoefficientLiquidGas": {
+            "value": "WaterAir"
+          },
+          "LibraryCoefficientLiquidLiquid": {
+            "value": "BenzeneWater20"
+          },
+          "minput_stress_src": {
+            "value": "userdef"
+          },
+          "minput_stress": {
+            "value": "0"
+          },
+          "minput_electricfield_src": {
+            "value": "userdef"
+          },
+          "minput_electricfield": {
+            "value": "0"
+          },
+          "minput_effectiveplasticstrain_src": {
+            "value": "userdef"
+          },
+          "minput_effectiveplasticstrain": {
+            "value": "0"
+          },
+          "minput_shiftedmagneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_shiftedmagneticfield": {
+            "value": "0"
+          },
+          "minput_concentration_src": {
+            "value": "userdef"
+          },
+          "minput_concentration": {
+            "value": "0"
+          },
+          "minput_pressure_src": {
+            "value": "userdef"
+          },
+          "minput_pressure": {
+            "value": "1[atm]"
+          },
+          "minput_velocity_src": {
+            "value": "userdef"
+          },
+          "minput_velocity": {
+            "value": "0"
+          },
+          "minput_magneticfluxdensity_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfluxdensity": {
+            "value": "0"
+          },
+          "minput_frequency_src": {
+            "value": "userdef"
+          },
+          "minput_frequency": {
+            "value": "root.freq"
+          },
+          "minput_numberdensity_src": {
+            "value": "userdef"
+          },
+          "minput_numberdensity": {
+            "value": "0"
+          },
+          "minput_relativehumidity_src": {
+            "value": "userdef"
+          },
+          "minput_relativehumidity": {
+            "value": "0"
+          },
+          "minput_magneticfield_src": {
+            "value": "userdef"
+          },
+          "minput_magneticfield": {
+            "value": "0"
+          },
+          "minput_strainreferencetemperature_src": {
+            "value": "userdef"
+          },
+          "minput_strainreferencetemperature": {
+            "value": "293.15[K]"
+          },
+          "minput_currentdensity_src": {
+            "value": "userdef"
+          },
+          "minput_currentdensity": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 42
+      }
+    },
+    "feature_count": 8,
+    "working_count": 8
+  },
+  "creep": {
+    "java_name": "CreepingFlow",
+    "category": "fluid_dynamics",
+    "features": {
+      "Inlet": {
+        "status": "ok",
+        "type": "Inlet",
+        "parameters": {
+          "BoundaryCondition": {
+            "value": "Velocity"
+          },
+          "ComponentWise": {
+            "value": "NormalInflowVelocity"
+          },
+          "U0in": {
+            "value": "0"
+          },
+          "u0": {
+            "value": "0"
+          },
+          "p0": {
+            "value": "0"
+          },
+          "LaminarInflowOption": {
+            "value": "Uav"
+          },
+          "Uav": {
+            "value": "0"
+          },
+          "V0": {
+            "value": "0"
+          },
+          "p0_entr": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximationIO": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressureIO": {
+            "value": "1"
+          },
+          "Lentr": {
+            "value": "1"
+          },
+          "ConstrainEndPointsToZero": {
+            "value": "0"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "MassFlowType": {
+            "value": "MassFlowRate"
+          },
+          "mfr": {
+            "value": "1e-5[kg/s]"
+          },
+          "StandardFlowRateDefinedBy": {
+            "value": "StandardRho"
+          },
+          "stdmfr": {
+            "value": "1e-6[m^3/s]"
+          },
+          "mnst": {
+            "value": "0.0224136[m^3/mol]"
+          },
+          "Pst": {
+            "value": "1[atm]"
+          },
+          "Tst": {
+            "value": "273.15[K]"
+          },
+          "sccmmfr": {
+            "value": "100"
+          },
+          "Mf_src": {
+            "value": "userdef"
+          },
+          "Mf": {
+            "value": "0"
+          },
+          "Mn_src": {
+            "value": "userdef"
+          },
+          "Mn": {
+            "value": "0.032[kg/mol]"
+          },
+          "RANSVarOption": {
+            "value": "SpecifyTurbulentLengthScaleAndIntensity"
+          },
+          "RANSAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "IT": {
+            "value": "spf2.IT_init"
+          },
+          "LT": {
+            "value": "spf2.LT_init"
+          },
+          "Uref": {
+            "value": "1[m/s]"
+          },
+          "k0": {
+            "value": "spf2.k0_init"
+          },
+          "ep0": {
+            "value": "spf2.ep0_init"
+          },
+          "om0": {
+            "value": "spf2.om0_init"
+          },
+          "nutilde0": {
+            "value": "3*spf2.nu"
+          },
+          "zeta0": {
+            "value": "spf2.zeta0_init"
+          },
+          "zeta0_aniso": {
+            "value": "2/3"
+          },
+          "alpha0": {
+            "value": "spf2.alpha0_init"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "BoundaryCondition": {
+            "value": "Velocity"
+          },
+          "ComponentWise": {
+            "value": "NormalInflowVelocity"
+          },
+          "U0in": {
+            "value": "0"
+          },
+          "u0": {
+            "value": "0"
+          },
+          "p0": {
+            "value": "0"
+          },
+          "LaminarInflowOption": {
+            "value": "Uav"
+          },
+          "Uav": {
+            "value": "0"
+          },
+          "V0": {
+            "value": "0"
+          },
+          "p0_entr": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximationIO": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressureIO": {
+            "value": "1"
+          },
+          "Lentr": {
+            "value": "1"
+          },
+          "ConstrainEndPointsToZero": {
+            "value": "0"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "MassFlowType": {
+            "value": "MassFlowRate"
+          },
+          "mfr": {
+            "value": "1e-5[kg/s]"
+          },
+          "StandardFlowRateDefinedBy": {
+            "value": "StandardRho"
+          },
+          "stdmfr": {
+            "value": "1e-6[m^3/s]"
+          },
+          "mnst": {
+            "value": "0.0224136[m^3/mol]"
+          },
+          "Pst": {
+            "value": "1[atm]"
+          },
+          "Tst": {
+            "value": "273.15[K]"
+          },
+          "sccmmfr": {
+            "value": "100"
+          },
+          "Mf_src": {
+            "value": "userdef"
+          },
+          "Mf": {
+            "value": "0"
+          },
+          "Mn_src": {
+            "value": "userdef"
+          },
+          "Mn": {
+            "value": "0.032[kg/mol]"
+          },
+          "RANSVarOption": {
+            "value": "SpecifyTurbulentLengthScaleAndIntensity"
+          },
+          "RANSAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "IT": {
+            "value": "spf2.IT_init"
+          },
+          "LT": {
+            "value": "spf2.LT_init"
+          },
+          "Uref": {
+            "value": "1[m/s]"
+          },
+          "k0": {
+            "value": "spf2.k0_init"
+          },
+          "ep0": {
+            "value": "spf2.ep0_init"
+          },
+          "om0": {
+            "value": "spf2.om0_init"
+          },
+          "nutilde0": {
+            "value": "3*spf2.nu"
+          },
+          "zeta0": {
+            "value": "spf2.zeta0_init"
+          },
+          "zeta0_aniso": {
+            "value": "2/3"
+          },
+          "alpha0": {
+            "value": "spf2.alpha0_init"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 44
+      },
+      "Outlet": {
+        "status": "ok",
+        "type": "Outlet",
+        "parameters": {
+          "BoundaryCondition": {
+            "value": "PressureNoViscousStress"
+          },
+          "ComponentWise": {
+            "value": "NormalOutflowVelocity"
+          },
+          "U0out": {
+            "value": "0"
+          },
+          "u0": {
+            "value": "0"
+          },
+          "p0": {
+            "value": "0"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "LaminarOutflowOption": {
+            "value": "Uav"
+          },
+          "Uav": {
+            "value": "0"
+          },
+          "V0": {
+            "value": "0"
+          },
+          "Lexit": {
+            "value": "1"
+          },
+          "p0_exit": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximationIO": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressureIO": {
+            "value": "1"
+          },
+          "ConstrainEndPointsToZero": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "BoundaryCondition": {
+            "value": "PressureNoViscousStress"
+          },
+          "ComponentWise": {
+            "value": "NormalOutflowVelocity"
+          },
+          "U0out": {
+            "value": "0"
+          },
+          "u0": {
+            "value": "0"
+          },
+          "p0": {
+            "value": "0"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "LaminarOutflowOption": {
+            "value": "Uav"
+          },
+          "Uav": {
+            "value": "0"
+          },
+          "V0": {
+            "value": "0"
+          },
+          "Lexit": {
+            "value": "1"
+          },
+          "p0_exit": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximationIO": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressureIO": {
+            "value": "1"
+          },
+          "ConstrainEndPointsToZero": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 20
+      },
+      "Wall": {
+        "status": "ok",
+        "type": "WallBC",
+        "parameters": {
+          "BoundaryCondition": {
+            "value": "NoSlip"
+          },
+          "uleak": {
+            "value": "0"
+          },
+          "UseViscousSlip": {
+            "value": "0"
+          },
+          "UseThermalCreep": {
+            "value": "0"
+          },
+          "SlipLengthOption": {
+            "value": "userdef"
+          },
+          "Ls": {
+            "value": "1e-7[m]"
+          },
+          "alphav": {
+            "value": "0.9"
+          },
+          "lambda": {
+            "value": "1e-6[m]"
+          },
+          "sigmat": {
+            "value": "0.75"
+          },
+          "ElectroosmoticOption": {
+            "value": "userdef"
+          },
+          "mueo": {
+            "value": "7e-8[m^2/(V*s)]"
+          },
+          "zeta": {
+            "value": "(-0.1)[V]"
+          },
+          "epsilonr": {
+            "value": "80"
+          },
+          "T_src": {
+            "value": "userdef"
+          },
+          "T": {
+            "value": "293.15[K]"
+          },
+          "E_src": {
+            "value": "userdef"
+          },
+          "E": {
+            "value": "0"
+          },
+          "utr": {
+            "value": "0"
+          },
+          "uvwwall": {
+            "value": "0"
+          },
+          "SlidingWall": {
+            "value": "0"
+          },
+          "TranslationalVelocityOption": {
+            "value": "AutomaticFromFrame"
+          },
+          "constraintOptions": {
+            "value": "auto"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "ApplyWallRoughness": {
+            "value": "0"
+          },
+          "RoughnessModel": {
+            "value": "SandRoughness"
+          },
+          "kseq": {
+            "value": "3.2[um]"
+          },
+          "ks": {
+            "value": "3.2[um]"
+          },
+          "Cs": {
+            "value": "0.26"
+          },
+          "NavierSlip": {
+            "value": "hmin"
+          },
+          "beta": {
+            "value": "1[mm]"
+          },
+          "beta_factor": {
+            "value": "0.5"
+          },
+          "tau_ref": {
+            "value": "1[N/m^2]"
+          },
+          "m": {
+            "value": "1"
+          },
+          "IncludeUtrInNavierSlipForce": {
+            "value": "0"
+          },
+          "tau_y": {
+            "value": "1[N/m^2]"
+          },
+          "k1": {
+            "value": "1[m/s]"
+          },
+          "k2": {
+            "value": "1[1/Pa]"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "BoundaryCondition": {
+            "value": "NoSlip"
+          },
+          "uleak": {
+            "value": "0"
+          },
+          "UseViscousSlip": {
+            "value": "0"
+          },
+          "UseThermalCreep": {
+            "value": "0"
+          },
+          "SlipLengthOption": {
+            "value": "userdef"
+          },
+          "Ls": {
+            "value": "1e-7[m]"
+          },
+          "alphav": {
+            "value": "0.9"
+          },
+          "lambda": {
+            "value": "1e-6[m]"
+          },
+          "sigmat": {
+            "value": "0.75"
+          },
+          "ElectroosmoticOption": {
+            "value": "userdef"
+          },
+          "mueo": {
+            "value": "7e-8[m^2/(V*s)]"
+          },
+          "zeta": {
+            "value": "(-0.1)[V]"
+          },
+          "epsilonr": {
+            "value": "80"
+          },
+          "T_src": {
+            "value": "userdef"
+          },
+          "T": {
+            "value": "293.15[K]"
+          },
+          "E_src": {
+            "value": "userdef"
+          },
+          "E": {
+            "value": "0"
+          },
+          "utr": {
+            "value": "0"
+          },
+          "uvwwall": {
+            "value": "0"
+          },
+          "SlidingWall": {
+            "value": "0"
+          },
+          "TranslationalVelocityOption": {
+            "value": "AutomaticFromFrame"
+          },
+          "constraintOptions": {
+            "value": "auto"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "ApplyWallRoughness": {
+            "value": "0"
+          },
+          "RoughnessModel": {
+            "value": "SandRoughness"
+          },
+          "kseq": {
+            "value": "3.2[um]"
+          },
+          "ks": {
+            "value": "3.2[um]"
+          },
+          "Cs": {
+            "value": "0.26"
+          },
+          "NavierSlip": {
+            "value": "hmin"
+          },
+          "beta": {
+            "value": "1[mm]"
+          },
+          "beta_factor": {
+            "value": "0.5"
+          },
+          "tau_ref": {
+            "value": "1[N/m^2]"
+          },
+          "m": {
+            "value": "1"
+          },
+          "IncludeUtrInNavierSlipForce": {
+            "value": "0"
+          },
+          "tau_y": {
+            "value": "1[N/m^2]"
+          },
+          "k1": {
+            "value": "1[m/s]"
+          },
+          "k2": {
+            "value": "1[1/Pa]"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 41
+      },
+      "Symmetry": {
+        "status": "ok",
+        "type": "Symmetry",
+        "parameters": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "constraintType": {
+            "value": "unidirectionalConstraint"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 6
+      },
+      "OpenBoundary": {
+        "status": "ok",
+        "type": "OpenBoundary",
+        "parameters": {
+          "BoundaryCondition": {
+            "value": "NormalStress"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximation": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressure": {
+            "value": "1"
+          },
+          "RANSVarOption": {
+            "value": "SpecifyTurbulentLengthScaleAndIntensity"
+          },
+          "RANSAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "IT_list": {
+            "value": "user_defined"
+          },
+          "LT_list": {
+            "value": "user_defined"
+          },
+          "IT": {
+            "value": "spf2.IT_init"
+          },
+          "LT": {
+            "value": "spf2.LT_init"
+          },
+          "Uref": {
+            "value": "1[m/s]"
+          },
+          "k0": {
+            "value": "spf2.k0_init"
+          },
+          "ep0": {
+            "value": "spf2.ep0_init"
+          },
+          "om0": {
+            "value": "spf2.om0_init"
+          },
+          "nutilde0": {
+            "value": "3*spf2.nu"
+          },
+          "zeta0": {
+            "value": "spf2.zeta0_init"
+          },
+          "zeta0_aniso": {
+            "value": "2/3"
+          },
+          "alpha0": {
+            "value": "spf2.alpha0_init"
+          },
+          "gamma0": {
+            "value": "spf2.gamma0_init"
+          },
+          "N": {
+            "value": "100"
+          },
+          "useRandomSeed": {
+            "value": "1"
+          },
+          "phys.randomSeed": {
+            "value": "113013"
+          },
+          "RSMAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "R0": {
+            "value": "(2/3)*spf2.k0_init"
+          },
+          "a0": {
+            "value": "0"
+          },
+          "xi0": {
+            "value": "1"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "BoundaryCondition": {
+            "value": "NormalStress"
+          },
+          "f0": {
+            "value": "0"
+          },
+          "CompensateForHydrostaticPressureApproximation": {
+            "value": "1"
+          },
+          "CompensateForHydrostaticPressure": {
+            "value": "1"
+          },
+          "RANSVarOption": {
+            "value": "SpecifyTurbulentLengthScaleAndIntensity"
+          },
+          "RANSAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "IT_list": {
+            "value": "user_defined"
+          },
+          "LT_list": {
+            "value": "user_defined"
+          },
+          "IT": {
+            "value": "spf2.IT_init"
+          },
+          "LT": {
+            "value": "spf2.LT_init"
+          },
+          "Uref": {
+            "value": "1[m/s]"
+          },
+          "k0": {
+            "value": "spf2.k0_init"
+          },
+          "ep0": {
+            "value": "spf2.ep0_init"
+          },
+          "om0": {
+            "value": "spf2.om0_init"
+          },
+          "nutilde0": {
+            "value": "3*spf2.nu"
+          },
+          "zeta0": {
+            "value": "spf2.zeta0_init"
+          },
+          "zeta0_aniso": {
+            "value": "2/3"
+          },
+          "alpha0": {
+            "value": "spf2.alpha0_init"
+          },
+          "gamma0": {
+            "value": "spf2.gamma0_init"
+          },
+          "N": {
+            "value": "100"
+          },
+          "useRandomSeed": {
+            "value": "1"
+          },
+          "phys.randomSeed": {
+            "value": "113013"
+          },
+          "RSMAnisotropyOption": {
+            "value": "IsotropicTurbulence"
+          },
+          "R0": {
+            "value": "(2/3)*spf2.k0_init"
+          },
+          "a0": {
+            "value": "0"
+          },
+          "xi0": {
+            "value": "1"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 29
+      },
+      "VolumeForce": {
+        "status": "ok",
+        "type": "VolumeForce",
+        "parameters": {
+          "F_src": {
+            "value": "userdef"
+          },
+          "F": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "F_src": {
+            "value": "userdef"
+          },
+          "F": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 5
+      }
+    },
+    "feature_count": 6,
+    "working_count": 6
+  },
+  "es": {
+    "java_name": "Electrostatics",
+    "category": "electromagnetics",
+    "features": {
+      "ElectricPotential": {
+        "status": "ok",
+        "type": "ElectricPotential",
+        "parameters": {
+          "V0": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "V0": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 7
+      },
+      "Ground": {
+        "status": "ok",
+        "type": "Ground",
+        "parameters": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 6
+      },
+      "SurfaceChargeDensity": {
+        "status": "ok",
+        "type": "SurfaceChargeDensity",
+        "parameters": {
+          "rhoqs": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "harmonicPerturbation": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "properties": {
+          "rhoqs": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "elemental"
+          },
+          "coordinateSystem": {
+            "value": "GlobalSystem"
+          },
+          "harmonicPerturbation": {
+            "value": "0"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          },
+          "pairContrib": {
+            "value": "fallback"
+          }
+        },
+        "parameter_count": 9
+      },
+      "PeriodicCondition": {
+        "status": "ok",
+        "type": "PeriodicCondition",
+        "parameters": {
+          "PeriodicType": {
+            "value": "Continuity"
+          },
+          "kFloquet": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "nodal"
+          },
+          "TransformationMethod": {
+            "value": "automatic"
+          },
+          "manualDestinationSelection": {
+            "value": "0"
+          },
+          "splitPeriodicConditionSelections": {
+            "value": "0"
+          },
+          "TransformationMethod_dst": {
+            "value": "GlobalSystem"
+          },
+          "nonlinearEntities": {
+            "value": "?"
+          },
+          "meshSimilarity": {
+            "value": "def"
+          },
+          "meshSimilarityTol": {
+            "value": "1e-3"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          }
+        },
+        "properties": {
+          "PeriodicType": {
+            "value": "Continuity"
+          },
+          "kFloquet": {
+            "value": "0"
+          },
+          "constraintOptions": {
+            "value": "pointwiseConstraints"
+          },
+          "constraintType": {
+            "value": "symmetricConstraint"
+          },
+          "constraintMethod": {
+            "value": "nodal"
+          },
+          "TransformationMethod": {
+            "value": "automatic"
+          },
+          "manualDestinationSelection": {
+            "value": "0"
+          },
+          "splitPeriodicConditionSelections": {
+            "value": "0"
+          },
+          "TransformationMethod_dst": {
+            "value": "GlobalSystem"
+          },
+          "nonlinearEntities": {
+            "value": "?"
+          },
+          "meshSimilarity": {
+            "value": "def"
+          },
+          "meshSimilarityTol": {
+            "value": "1e-3"
+          },
+          "StudyStep": {
+            "value": "0"
+          },
+          "showPhysicsSymbols": {
+            "value": "1"
+          }
+        },
+        "parameter_count": 14
+      }
+    },
+    "feature_count": 4,
+    "working_count": 4
+  },
+  "shell": {
+    "java_name": "Shell",
+    "category": "structural_mechanics",
+    "features": {},
+    "feature_count": 0,
+    "working_count": 0
+  },
+  "truss": {
+    "java_name": "Truss",
+    "category": "structural_mechanics",
+    "features": {},
+    "feature_count": 0,
+    "working_count": 0
+  }
+}
