@@ -1,0 +1,1430 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "bc_schema.json",
+  "title": "BC Schema - COMSOL Boundary Condition Data Contract",
+  "description": "BC Schema 是 BC Agent 系统的核心数据契约，连接 Agent A（LLM 推理生成）与 Command Engine B（确定性翻译为 COMSOL Java API 调用）。每个实例必须完整到能直接翻译为 COMSOL Python 脚本，无需额外询问。",
+  "type": "object",
+
+  "definitions": {
+    "source_info": {
+      "type": "object",
+      "label_cn": "来源信息",
+      "description_cn": "参数值的来源标注——透明区分推理 vs 默认。每个参数值必须标注来源，使用户可审阅、质疑、修改。",
+      "properties": {
+        "source": {
+          "description": "值的来源：标注参数值是如何确定的——透明区分推理 vs 默认，MUST 原则之一。",
+          "oneOf": [
+            { "const": "user_specified", "label_cn": "用户指定", "description": "用户在对话中明确给出该参数值" },
+            { "const": "agent_inferred", "label_cn": "Agent 推断", "description": "Agent 从案例库匹配/物理推理得出，必须附 evidence 和 confidence" },
+            { "const": "default", "label_cn": "默认值", "description": "使用 COMSOL 内部默认值，用户无需关注" }
+          ]
+        },
+        "evidence": {
+          "type": "string",
+          "description": "推理依据的简要说明。仅在 source=agent_inferred 时必须填写，说明是从哪个案例/什么物理原理推断得到的。"
+        },
+        "confidence": {
+          "description": "Agent 对该推理值的置信度。用于用户判断该参数的可信度。",
+          "oneOf": [
+            { "const": "high", "label_cn": "高置信度", "description": "案例库直接匹配或有严格物理依据" },
+            { "const": "medium", "label_cn": "中等置信度", "description": "间接类比或有合理假设" },
+            { "const": "low", "label_cn": "低置信度", "description": "缺乏依据、纯推测，需用户确认" }
+          ]
+        }
+      },
+      "required": ["source"],
+      "allOf": [
+        {
+          "if": { "properties": { "source": { "const": "agent_inferred" } } },
+          "then": { "required": ["evidence", "confidence"] }
+        }
+      ]
+    },
+
+    "expression_value": {
+      "type": "object",
+      "label_cn": "表达式值",
+      "description_cn": "参数值的结构体。expression 是 COMSOL 表达式字符串（如 '37[degC]'），是 Command Engine B 翻译时使用的字段。value+unit 为可读性辅助。",
+      "properties": {
+        "expression": {
+          "type": "string",
+          "description": "COMSOL 表达式字符串，包含单位，如 '37[degC]'、'10[W/m^2]'、'0.0036[1/s]'。这是传入 COMSOL Java API set() 方法的实际值。"
+        },
+        "numeric_value": {
+          "description": "数值部分（可选），用于人类可读展示。如 expression='37[degC]' 时 numeric_value=37。"
+        },
+        "unit": {
+          "type": "string",
+          "description": "单位字符串，如 'degC'、'W/m^2'、's'、'Pa'。"
+        }
+      },
+      "required": ["expression"]
+    },
+
+    "annotated_parameter": {
+      "type": "object",
+      "label_cn": "带标注的参数值",
+      "description_cn": "核心原子类型——每个物理参数的取值都附带 source 标注，实现 Agent 设计原则 #2。",
+      "allOf": [
+        { "$ref": "#/definitions/expression_value" },
+        { "$ref": "#/definitions/source_info" }
+      ],
+      "required": ["expression", "source"]
+    },
+
+    "mode_selector": {
+      "type": "object",
+      "label_cn": "模式选择器",
+      "description_cn": "分支模式选择器。某些 BC（如热通量边界、入口）有模式分支，不同模式对应不同的必填参数集。Agent 需自主选择恰当模式。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "所选模式类型，如 'ConvectiveHeatFlux'、'Velocity'。取值取决于具体的 BC 特征。"
+        },
+        "source": { "$ref": "#/definitions/source_info" }
+      },
+      "required": ["type", "source"]
+    },
+
+    "boundary_selection": {
+      "type": "object",
+      "label_cn": "边界选择",
+      "description_cn": "边界选择引用。使用已命名的几何选择，并可选添加人类可读标签。",
+      "properties": {
+        "names": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "引用的几何选择名称列表，如 ['tissue_exterior_walls', 'probe_surface']。这些名称在模型的 geometry/definitions 部分定义。",
+          "minItems": 1
+        },
+        "labels": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "人类可读的边界描述，如 ['组织外壁', '探针表面']。用于用户报告展示。"
+        },
+        "selection_type": {
+          "description": "选择方式。Agent 根据模型特征判断最合适的选取方式。",
+          "oneOf": [
+            { "const": "manual", "label_cn": "手动选择", "description": "显式列出边界 ID 或名称" },
+            { "const": "all_boundaries", "label_cn": "所有外边界", "description": "选择所有外边界" },
+            { "const": "all_domains", "label_cn": "所有域", "description": "选择所有域" },
+            { "const": "box", "label_cn": "框选", "description": "通过空间坐标框选" },
+            { "const": "criterion", "label_cn": "条件选择", "description": "通过几何条件筛选" }
+          ],
+          "default": "manual"
+        }
+      },
+      "required": ["names"]
+    },
+
+    "heat_transfer_bc": {
+      "type": "object",
+      "label_cn": "传热边界条件",
+      "description_cn": "覆盖温度边界、热通量（含对流/辐射子模式）、表面对环境辐射、热绝缘、边界热源、对流流出、薄层、对称等 8 种边界条件。同时覆盖 BioHeat 接口（共用所有 BC 类型，额外增加域级 BioHeatSource 生物热源节点）。",
+      "description": "HeatTransfer 接口的边界条件定义。覆盖 TemperatureBoundary、HeatFluxBoundary（含多级模式分支）、SurfaceToAmbientRadiation、ThermalInsulation、BoundaryHeatSource、ConvectiveOutflow、ThinLayer、Symmetry 等特征。",
+      "properties": {
+        "feature_name": {
+          "description": "COMSOL HeatTransfer 接口的特征名称",
+          "oneOf": [
+            { "const": "TemperatureBoundary", "label_cn": "温度边界", "description": "固定温度边界条件，指定边界温度值" },
+            { "const": "HeatFluxBoundary", "label_cn": "热通量边界", "description": "热通量边界，含对流/辐射/一般向内热通量子模式" },
+            { "const": "SurfaceToAmbientRadiation", "label_cn": "表面对环境辐射", "description": "表面对环境辐射，需发射率和环境温度" },
+            { "const": "ThermalInsulation", "label_cn": "热绝缘", "description": "默认边界条件，法向热通量为零" },
+            { "const": "BoundaryHeatSource", "label_cn": "边界热源", "description": "在边界上施加面热源" },
+            { "const": "ConvectiveOutflow", "label_cn": "对流热通量流出", "description": "对流流出边界，允许流体携带热量流出" },
+            { "const": "ThinLayer", "label_cn": "薄层", "description": "薄层热阻近似，无需精细网格解析" },
+            { "const": "Symmetry", "label_cn": "对称", "description": "对称边界，法向热通量为零" }
+          ]
+        },
+        "selections": { "$ref": "#/definitions/boundary_selection" },
+        "rationale": {
+          "type": "string",
+          "description": "Agent 选择该边界条件的物理理由。如 '组织外壁距热源足够远，固定体温是合理假设'。"
+        },
+
+        "mode": {
+          "type": "object",
+          "description": "分支模式选择。仅 feature_name=HeatFluxBoundary 时需要。",
+          "properties": {
+            "HeatFluxType": {
+              "description": "热通量模式选择。Agent 根据物理场景自主判断使用哪种模式。",
+              "oneOf": [
+                { "const": "GeneralInwardHeatFlux", "label_cn": "一般向内热通量", "description": "直接指定热通量值 q0 (W/m^2)" },
+                { "const": "ConvectiveHeatFlux", "label_cn": "对流热通量", "description": "对流换热 q = h*(Text-T)，需指定 h 和 Text" },
+                { "const": "RadiationHeatFlux", "label_cn": "辐射热通量", "description": "辐射换热" }
+              ]
+            },
+            "source": { "$ref": "#/definitions/source_info" },
+
+            "HeatTransferCoefficientType": {
+              "type": "object",
+              "description": "对流换热系数模式（仅在 HeatFluxType=ConvectiveHeatFlux 时需要）。不同模式需要不同的几何参数。",
+              "properties": {
+                "type": {
+                  "description": "对流换热系数子模式——不同模式需要不同的几何参数。Agent 根据流道几何和流动状态自主选择。",
+                  "oneOf": [
+                    { "const": "UserDef", "label_cn": "用户自定义", "description": "直接指定 h 值" },
+                    { "const": "ExternalNaturalConvection", "label_cn": "外部自然对流", "description": "需特征长度 Lwall、倾斜角 phi_tilt" },
+                    { "const": "InternalForcedConvection", "label_cn": "内部强制对流", "description": "需水力直径 Ldia" },
+                    { "const": "ExternalForcedConvection", "label_cn": "外部强制对流", "description": "需特征长度 Lwall" },
+                    { "const": "Boiling", "label_cn": "沸腾换热", "description": "沸腾换热系数相关" }
+                  ]
+                },
+                "source": { "$ref": "#/definitions/source_info" }
+              },
+              "required": ["type", "source"]
+            }
+          },
+          "required": ["HeatFluxType", "source"]
+        },
+
+        "parameters": {
+          "type": "object",
+          "description": "该 BC 特征的活动参数集。不同 feature_name + mode 组合决定哪些参数是必填的。参数名使用 COMSOL Java API 中的原始名称。",
+          "properties": {
+            "T0": { "$ref": "#/definitions/annotated_parameter", "description": "温度值。用于 TemperatureBoundary。必填。" },
+            "q0_input": { "$ref": "#/definitions/annotated_parameter", "description": "一般向内热通量值（W/m^2）。用于 HeatFluxBoundary + GeneralInwardHeatFlux 模式。必填。" },
+            "h": { "$ref": "#/definitions/annotated_parameter", "description": "对流换热系数（W/(m^2*K)）。用于 HeatFluxBoundary + ConvectiveHeatFlux 模式。必填。" },
+            "Text": { "$ref": "#/definitions/annotated_parameter", "description": "外部环境温度。用于 HeatFluxBoundary + ConvectiveHeatFlux 模式。必填。" },
+            "Lwall": { "$ref": "#/definitions/annotated_parameter", "description": "特征长度（m）。用于自然对流/外部强制对流模式评估 Nu 数。" },
+            "Ldia": { "$ref": "#/definitions/annotated_parameter", "description": "水力直径（m）。用于内部强制对流模式。" },
+            "phi_tilt": { "$ref": "#/definitions/annotated_parameter", "description": "倾斜角度。用于外部自然对流模式。" },
+            "ExternalFluidType": { "$ref": "#/definitions/annotated_parameter", "description": "外部流体类型，影响物性参数评估。" },
+            "epsilon_rad": { "$ref": "#/definitions/annotated_parameter", "description": "表面发射率（0-1）。用于 SurfaceToAmbientRadiation。必填。" },
+            "Tamb": { "$ref": "#/definitions/annotated_parameter", "description": "环境辐射温度。用于 SurfaceToAmbientRadiation。" },
+            "Qb_input": { "$ref": "#/definitions/annotated_parameter", "description": "边界热源（W/m^2）。用于 BoundaryHeatSource。必填。" },
+            "ds": { "$ref": "#/definitions/annotated_parameter", "description": "薄层厚度（m）。用于 ThinLayer。" },
+            "ks": { "$ref": "#/definitions/annotated_parameter", "description": "薄层导热系数（W/(m*K)）。用于 ThinLayer。" }
+          }
+        }
+      },
+      "required": ["feature_name", "selections", "parameters"],
+      "allOf": [
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "TemperatureBoundary" } }
+          },
+          "then": {
+            "properties": {
+              "parameters": { "required": ["T0"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "BoundaryHeatSource" } }
+          },
+          "then": {
+            "properties": {
+              "parameters": { "required": ["Qb_input"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "SurfaceToAmbientRadiation" } }
+          },
+          "then": {
+            "properties": {
+              "parameters": { "required": ["epsilon_rad"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "HeatFluxBoundary" } }
+          },
+          "then": {
+            "required": ["mode"],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "mode": {
+                      "properties": { "HeatFluxType": { "const": "GeneralInwardHeatFlux" } }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "parameters": { "required": ["q0_input"] }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "mode": {
+                      "properties": { "HeatFluxType": { "const": "ConvectiveHeatFlux" } }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "parameters": { "required": ["h", "Text"] }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    "solid_mechanics_bc": {
+      "type": "object",
+      "label_cn": "固体力学边界条件",
+      "description_cn": "覆盖固定约束、自由、边界载荷、辊支承、刚性连接器、接触、弹性薄层等 7 种边界条件。",
+      "properties": {
+        "feature_name": {
+          "description": "COMSOL SolidMechanics 接口的特征名称",
+          "oneOf": [
+            { "const": "Fixed", "label_cn": "固定约束", "description": "所有自由度固定为零，相当于位移边界条件" },
+            { "const": "Free", "label_cn": "自由", "description": "无约束的自由边界（默认条件）" },
+            { "const": "BoundaryLoad", "label_cn": "边界载荷", "description": "施加力/压强载荷，含面力和压强子模式" },
+            { "const": "Roller", "label_cn": "辊支承", "description": "法向位移为零，切向自由滑动" },
+            { "const": "RigidConnector", "label_cn": "刚性连接器", "description": "将边界连接为刚体运动" },
+            { "const": "Contact", "label_cn": "接触", "description": "接触边界条件，含摩擦设置" },
+            { "const": "ThinElasticLayer", "label_cn": "弹性薄层", "description": "弹性薄层近似，避免精细网格" }
+          ]
+        },
+        "selections": { "$ref": "#/definitions/boundary_selection" },
+        "rationale": { "type": "string", "description": "施加该边界条件的物理理由。" },
+
+        "mode": {
+          "type": "object",
+          "description": "载荷模式选择。仅 feature_name=BoundaryLoad 时需要。",
+          "properties": {
+            "forceType": {
+              "description": "载荷类型选择。Agent 根据受力物理场景自主判断。",
+              "oneOf": [
+                { "const": "ForceArea", "label_cn": "面力", "description": "指定总力（N），适用于集中力或分布力场景" },
+                { "const": "Pressure", "label_cn": "压强", "description": "指定压强（Pa），适用于压力载荷场景" }
+              ]
+            },
+            "source": { "$ref": "#/definitions/source_info" }
+          },
+          "required": ["forceType", "source"]
+        },
+
+        "parameters": {
+          "type": "object",
+          "description": "力学 BC 的参数。不同 feature_name 决定必填参数。",
+          "properties": {
+            "force": { "$ref": "#/definitions/annotated_parameter", "description": "总力（N）。用于 BoundaryLoad + ForceArea 模式。" },
+            "F": { "$ref": "#/definitions/annotated_parameter", "description": "力的分量（N）。用于 BoundaryLoad + ForceArea 模式，可指定 Fx/Fy/Fz。" },
+            "M": { "$ref": "#/definitions/annotated_parameter", "description": "力矩（N*m）。" },
+            "pressure": { "$ref": "#/definitions/annotated_parameter", "description": "压强（Pa）。用于 BoundaryLoad + Pressure 模式。必填。" },
+            "NormalChoice": { "$ref": "#/definitions/annotated_parameter", "description": "法向方向选择。用于 Roller。" },
+            "ConnectionType": { "$ref": "#/definitions/annotated_parameter", "description": "连接类型。用于 RigidConnector。" },
+            "U0": { "$ref": "#/definitions/annotated_parameter", "description": "指定位移。用于 RigidConnector。" },
+            "ContactMethodCtrl": { "$ref": "#/definitions/annotated_parameter", "description": "接触方法控制。用于 Contact。" },
+            "SpringType": { "$ref": "#/definitions/annotated_parameter", "description": "弹簧类型。用于 ThinElasticLayer。" },
+            "kPerArea": { "$ref": "#/definitions/annotated_parameter", "description": "单位面积刚度（N/m^3）。用于 ThinElasticLayer。" }
+          }
+        }
+      },
+      "required": ["feature_name", "selections", "parameters"],
+      "allOf": [
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "BoundaryLoad" } }
+          },
+          "then": {
+            "required": ["mode"],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "mode": { "properties": { "forceType": { "const": "Pressure" } } }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "parameters": { "required": ["pressure"] }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "mode": { "properties": { "forceType": { "const": "ForceArea" } } }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "parameters": { "required": ["F", "force"] }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    "fluid_dynamics_bc": {
+      "type": "object",
+      "label_cn": "流体动力学边界条件",
+      "description_cn": "覆盖入口（速度/压力/质量流量子模式）、出口、壁（无滑移/滑移/纳维滑移子模式）、对称、开放边界、周期性流动条件、体积力、流体-流体界面等 8 种边界条件。同时覆盖 TurbulentFlow 各变体（k-eps/SST/k-omega）——BC 类型相同，额外包含湍流参数（湍流强度、长度尺度、壁面处理）。",
+      "properties": {
+        "feature_name": {
+          "description": "COMSOL 流体接口的特征名称",
+          "oneOf": [
+            { "const": "Inlet", "label_cn": "入口", "description": "入口边界，含速度/压力/质量流量子模式" },
+            { "const": "Outlet", "label_cn": "出口", "description": "出口边界，需指定出口压力" },
+            { "const": "Wall", "label_cn": "壁", "description": "壁面条件，含无滑移/滑移/纳维滑移子模式" },
+            { "const": "Symmetry", "label_cn": "对称", "description": "对称边界条件" },
+            { "const": "OpenBoundary", "label_cn": "开放边界", "description": "开放边界，允许流体自由进出" },
+            { "const": "PeriodicFlowCondition", "label_cn": "周期性流动条件", "description": "周期性流动条件，需指定压差" },
+            { "const": "VolumeForce", "label_cn": "体积力", "description": "施加在域上的体积力/源项" },
+            { "const": "FluidFluidInterface", "label_cn": "流体-流体界面", "description": "两相流界面条件" }
+          ]
+        },
+        "selections": { "$ref": "#/definitions/boundary_selection" },
+        "rationale": { "type": "string", "description": "施加该边界条件的物理理由。" },
+
+        "mode": {
+          "type": "object",
+          "description": "分支模式选择。Inlet 和 Wall 需要。",
+          "properties": {
+            "BoundaryCondition": {
+              "description": "入口条件类型。Agent 根据流动场景自主判断使用速度、压力还是质量流量入口。",
+              "oneOf": [
+                { "const": "Velocity", "label_cn": "速度入口", "description": "指定入口速度分布，适用于充分发展流或已知流速场景" },
+                { "const": "Pressure", "label_cn": "压力入口", "description": "指定入口压力，适用于压力驱动流" },
+                { "const": "MassFlow", "label_cn": "质量流量入口", "description": "指定入口质量流量，适用于已知流量场景" },
+                { "const": "LaminarInflow", "label_cn": "层流入口（充分发展流）", "description": "指定充分发展层流入口，用 LaminarInflowOption（Uav/Umax）+ Uav/Umax 指定平均或最大速度" }
+              ]
+            },
+            "WallCondition": {
+              "description": "壁面条件类型。Agent 根据壁面物理特性自主判断。",
+              "oneOf": [
+                { "const": "NoSlip", "label_cn": "无滑移", "description": "壁面处流体速度为零（标准固壁）" },
+                { "const": "Slip", "label_cn": "滑移", "description": "壁面处切向速度自由，法向速度为零" },
+                { "const": "NavierSlip", "label_cn": "纳维滑移", "description": "指定滑移长度的部分滑移条件" }
+              ]
+            },
+            "source": { "$ref": "#/definitions/source_info" }
+          },
+          "required": ["source"]
+        },
+
+        "parameters": {
+          "type": "object",
+          "description": "流体 BC 的参数。不同 feature_name + mode 决定必填参数。",
+          "properties": {
+            "U0in": { "$ref": "#/definitions/annotated_parameter", "description": "法向流入速度（m/s）。用于 Inlet + Velocity 模式。" },
+            "u0": { "$ref": "#/definitions/annotated_parameter", "description": "速度 x 分量（m/s）。" },
+            "v0": { "$ref": "#/definitions/annotated_parameter", "description": "速度 y 分量（m/s）。" },
+            "w0": { "$ref": "#/definitions/annotated_parameter", "description": "速度 z 分量（m/s）。" },
+            "p0": { "$ref": "#/definitions/annotated_parameter", "description": "压力值（Pa）。用于 Inlet + Pressure 模式或 Outlet。" },
+            "mfr": { "$ref": "#/definitions/annotated_parameter", "description": "质量流量（kg/s）。用于 Inlet + MassFlow 模式。" },
+            "Uav": { "$ref": "#/definitions/annotated_parameter", "description": "平均速度（m/s）。用于 Inlet + LaminarInflow 模式，充分发展流。" },
+            "Umax": { "$ref": "#/definitions/annotated_parameter", "description": "最大速度（m/s）。用于 Inlet + LaminarInflow 模式。" },
+            "LaminarInflowOption": { "$ref": "#/definitions/annotated_parameter", "description": "层流入口速度选项（Uav=平均速度 / Umax=最大速度）。用于 Inlet + LaminarInflow 模式。" },
+            "f0": { "$ref": "#/definitions/annotated_parameter", "description": "法向应力（Pa）。用于 OpenBoundary。" },
+            "pdiff": { "$ref": "#/definitions/annotated_parameter", "description": "压差（Pa）。用于 PeriodicFlowCondition。" },
+            "F": { "$ref": "#/definitions/annotated_parameter", "description": "体积力（N/m^3）。用于 VolumeForce。矢量或分量。" },
+            "sigma": { "$ref": "#/definitions/annotated_parameter", "description": "表面张力系数（N/m）。用于 FluidFluidInterface。" }
+          }
+        }
+      },
+      "required": ["feature_name", "selections", "parameters"],
+      "allOf": [
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "Inlet" } }
+          },
+          "then": {
+            "required": ["mode"],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "mode": { "properties": { "BoundaryCondition": { "const": "Velocity" } } }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "parameters": { "required": ["U0in"] }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "mode": { "properties": { "BoundaryCondition": { "const": "Pressure" } } }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "parameters": { "required": ["p0"] }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "mode": { "properties": { "BoundaryCondition": { "const": "MassFlow" } } }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "parameters": { "required": ["mfr"] }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "mode": { "properties": { "BoundaryCondition": { "const": "LaminarInflow" } } }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "parameters": { "required": ["Uav"] }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "Outlet" } }
+          },
+          "then": {
+            "properties": {
+              "parameters": { "required": ["p0"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "Wall" } }
+          },
+          "then": { "required": ["mode"] }
+        },
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "VolumeForce" } }
+          },
+          "then": {
+            "properties": {
+              "parameters": { "required": ["F"] }
+            }
+          }
+        }
+      ]
+    },
+
+    "electrostatics_bc": {
+      "type": "object",
+      "label_cn": "静电边界条件",
+      "description_cn": "覆盖电势、接地、面电荷密度、周期性条件等 4 种边界条件。",
+      "properties": {
+        "feature_name": {
+          "type": "string",
+          "oneOf": [
+            { "const": "ElectricPotential", "label_cn": "电势", "description": "指定边界电势值" },
+            { "const": "Ground", "label_cn": "接地", "description": "边界电势为零" },
+            { "const": "SurfaceChargeDensity", "label_cn": "面电荷密度", "description": "指定边界上的面电荷密度" },
+            { "const": "PeriodicCondition", "label_cn": "周期性条件", "description": "周期性电势条件" }
+          ],
+          "description": "COMSOL Electrostatics 接口的特征名称。"
+        },
+        "selections": { "$ref": "#/definitions/boundary_selection" },
+        "rationale": { "type": "string", "description": "施加该边界条件的物理理由。" },
+
+        "parameters": {
+          "type": "object",
+          "description": "静电 BC 的参数。",
+          "properties": {
+            "V0": { "$ref": "#/definitions/annotated_parameter", "description": "电势值（V）。用于 ElectricPotential。必填。" },
+            "rhoqs": { "$ref": "#/definitions/annotated_parameter", "description": "面电荷密度（C/m^2）。用于 SurfaceChargeDensity。" },
+            "PeriodicType": { "$ref": "#/definitions/annotated_parameter", "description": "周期类型。用于 PeriodicCondition。" }
+          }
+        }
+      },
+      "required": ["feature_name", "selections", "parameters"],
+      "allOf": [
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "ElectricPotential" } }
+          },
+          "then": {
+            "properties": {
+              "parameters": { "required": ["V0"] }
+            }
+          }
+        }
+      ]
+    },
+
+    "physics_interface_bc": {
+      "type": "object",
+      "label_cn": "物理接口边界条件",
+      "description_cn": "通用边界条件容器。通过 feature_name 前缀区分所属物理接口。",
+      "anyOf": [
+        { "$ref": "#/definitions/heat_transfer_bc" },
+        { "$ref": "#/definitions/solid_mechanics_bc" },
+        { "$ref": "#/definitions/fluid_dynamics_bc" },
+        { "$ref": "#/definitions/electrostatics_bc" },
+        { "$ref": "#/definitions/electromagnetic_waves_bc" },
+        { "$ref": "#/definitions/conductive_media_bc" }
+      ]
+    },
+
+    "electromagnetic_waves_bc": {
+      "type": "object",
+      "label_cn": "电磁波边界条件",
+      "description_cn": "覆盖完美电导体、端口（含同轴端口）、集总端口、散射边界、完美磁导体、阻抗边界、磁场边界、表面电流/磁流、匹配边界、周期性条件、吸收边界、过渡边界条件、电场边界等 14 种边界条件（含 Port 端口的 52 个参数）。",
+      "properties": {
+        "feature_name": {
+          "description": "COMSOL ElectromagneticWaves 接口的特征名称",
+          "oneOf": [
+            { "const": "PerfectElectricConductor", "label_cn": "完美电导体", "description": "PEC 边界，切向电场为零，标准金属边界" },
+            { "const": "Port", "label_cn": "端口", "description": "波导/传输线端口激励，含 52 个参数，支持多种端口类型" },
+            { "const": "LumpedPort", "label_cn": "集总端口", "description": "集总端口（电压/功率激励），适用于电路接口耦合" },
+            { "const": "CoaxialPort", "label_cn": "同轴端口", "description": "同轴传输线端口，TEM 主模激励，微波热疗/天线馈电用" },
+            { "const": "ScatteringBoundaryCondition", "label_cn": "散射边界", "description": "散射边界，吸收出射波模拟无限域，用于截断计算域" },
+            { "const": "PerfectMagneticConductor", "label_cn": "完美磁导体", "description": "PMC 边界，切向磁场为零，对称面/理想磁壁" },
+            { "const": "ImpedanceBoundaryCondition", "label_cn": "阻抗边界", "description": "表面阻抗边界，薄损耗导体近似，替代显式导体建模" },
+            { "const": "MagneticField", "label_cn": "磁场边界", "description": "指定边界上的磁场 H（或磁通密度 B）" },
+            { "const": "ElectricField", "label_cn": "电场边界", "description": "指定边界上的电场" },
+            { "const": "SurfaceCurrent", "label_cn": "表面电流", "description": "在边界上施加表面电流密度 Js" },
+            { "const": "SurfaceMagneticCurrent", "label_cn": "表面磁流", "description": "在边界上施加表面磁流密度 Ms" },
+            { "const": "MatchedBoundary", "label_cn": "匹配边界", "description": "匹配边界，与散射边界类似地吸收出射波，可配合端口分析 S 参数" },
+            { "const": "PeriodicCondition", "label_cn": "周期性条件", "description": "周期性电磁边界条件，缩减计算域" },
+            { "const": "AbsorbingBoundary", "label_cn": "吸收边界", "description": "吸收边界（一阶），截断计算域并近似吸收出射波" },
+            { "const": "TransitionBoundaryCondition", "label_cn": "过渡边界条件", "description": "薄层过渡边界（等效表面阻抗），含 74 个参数" }
+          ]
+        },
+        "selections": { "$ref": "#/definitions/boundary_selection" },
+        "rationale": { "type": "string", "description": "施加该边界条件的物理理由。" },
+        "mode": {
+          "type": "object",
+          "description": "端口模式选择。Port/LumpedPort 需指定 PortType（波导几何类型）；CoaxialPort 用 type 声明传输模式（如 TEM）。",
+          "properties": {
+            "PortType": {
+              "description": "端口类型。Agent 根据波导几何和工作频段自主选择。",
+              "oneOf": [
+                { "const": "Rectangular", "label_cn": "矩形波导", "description": "标准矩形波导端口" },
+                { "const": "Circular", "label_cn": "圆形波导", "description": "标准圆形波导端口" },
+                { "const": "Coaxial", "label_cn": "同轴端口", "description": "同轴线端口（TEM 模传输）" },
+                { "const": "UserDefined", "label_cn": "用户自定义", "description": "用户指定端口模式和阻抗" },
+                { "const": "Numeric", "label_cn": "数值端口", "description": "数值计算端口模式" }
+              ]
+            },
+            "type": {
+              "description": "端口传输模式类型（用于 CoaxialPort）。如 'TEM'（同轴主模）、'TE'、'TM'。",
+              "oneOf": [
+                { "const": "TEM", "label_cn": "TEM 模", "description": "横向电磁模，同轴线主模，微波热疗天线常用" },
+                { "const": "TE", "label_cn": "TE 模", "description": "横电模" },
+                { "const": "TM", "label_cn": "TM 模", "description": "横磁模" }
+              ]
+            },
+            "source": { "$ref": "#/definitions/source_info" }
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "description": "电磁波 BC 的参数。不同 feature_name 决定必填参数。",
+          "properties": {
+            "Pin": { "$ref": "#/definitions/annotated_parameter", "description": "端口输入功率（W）。用于 Port。必填。" },
+            "PortName": { "$ref": "#/definitions/annotated_parameter", "description": "端口编号标识。用于 Port 和 LumpedPort。" },
+            "P0": { "$ref": "#/definitions/annotated_parameter", "description": "集总端口功率（W）。用于 LumpedPort。" },
+            "SourceType": { "$ref": "#/definitions/annotated_parameter", "description": "集总端口激励类型：Voltage/Current/Power。用于 LumpedPort。" },
+            "power": { "$ref": "#/definitions/annotated_parameter", "description": "同轴端口输入功率（W）。用于 CoaxialPort。必填。" },
+            "P_in": { "$ref": "#/definitions/annotated_parameter", "description": "同轴端口输入功率别名（W）。用于 CoaxialPort，与 power 二选一。" },
+            "Js0": { "$ref": "#/definitions/annotated_parameter", "description": "表面电流密度（A/m）。用于 SurfaceCurrent。" },
+            "Ms0": { "$ref": "#/definitions/annotated_parameter", "description": "表面磁流密度（V/m）。用于 SurfaceMagneticCurrent。" },
+            "H0": { "$ref": "#/definitions/annotated_parameter", "description": "边界磁场值（A/m）。用于 MagneticField。" },
+            "Zs": { "$ref": "#/definitions/annotated_parameter", "description": "表面阻抗（ohm）。用于 ImpedanceBoundaryCondition。" },
+            "epsilonr": { "$ref": "#/definitions/annotated_parameter", "description": "相对介电常数。用于 TransitionBoundaryCondition。" },
+            "E0": { "$ref": "#/definitions/annotated_parameter", "description": "电场边界值（V/m）。用于 ElectricField。" }
+          }
+        }
+      },
+      "required": ["feature_name", "selections", "parameters"],
+      "allOf": [
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "Port" } }
+          },
+          "then": {
+            "required": ["mode"],
+            "properties": {
+              "mode": { "required": ["PortType", "source"] },
+              "parameters": { "required": ["Pin"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "LumpedPort" } }
+          },
+          "then": {
+            "required": ["mode"],
+            "properties": {
+              "mode": { "required": ["PortType", "source"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "CoaxialPort" } }
+          },
+          "then": {
+            "required": ["mode"],
+            "properties": {
+              "mode": { "required": ["type", "source"] }
+            }
+          }
+        }
+      ]
+    },
+
+    "conductive_media_bc": {
+      "type": "object",
+      "label_cn": "导电介质边界条件",
+      "description_cn": "覆盖电势、接地、法向电流密度、电流源、周期性条件、接触电阻等 6 种边界条件。",
+      "properties": {
+        "feature_name": {
+          "description": "COMSOL ConductiveMedia 接口的特征名称",
+          "oneOf": [
+            { "const": "ElectricPotential", "label_cn": "电势", "description": "指定边界电势值" },
+            { "const": "Ground", "label_cn": "接地", "description": "边界电势为零" },
+            { "const": "NormalCurrentDensity", "label_cn": "法向电流密度", "description": "指定流入边界的法向电流密度" },
+            { "const": "CurrentSource", "label_cn": "电流源", "description": "域内电流源/汇" },
+            { "const": "PeriodicCondition", "label_cn": "周期性条件", "description": "周期性电势/电流条件" },
+            { "const": "ContactResistance", "label_cn": "接触电阻", "description": "薄层接触电阻边界条件" }
+          ]
+        },
+        "selections": { "$ref": "#/definitions/boundary_selection" },
+        "rationale": { "type": "string", "description": "施加该边界条件的物理理由。" },
+
+        "parameters": {
+          "type": "object",
+          "description": "导电介质 BC 的参数。",
+          "properties": {
+            "V0": { "$ref": "#/definitions/annotated_parameter", "description": "电势值（V）。用于 ElectricPotential 和 Ground。" },
+            "nJ": { "$ref": "#/definitions/annotated_parameter", "description": "法向电流密度（A/m^2）。用于 NormalCurrentDensity。" },
+            "Qj": { "$ref": "#/definitions/annotated_parameter", "description": "电流源（A/m^3）。用于 CurrentSource。" },
+            "ds": { "$ref": "#/definitions/annotated_parameter", "description": "接触层厚度（m）。用于 ContactResistance。" },
+            "rhos": { "$ref": "#/definitions/annotated_parameter", "description": "接触电阻率（ohm*m^2）。用于 ContactResistance。" },
+            "sigmabnd": { "$ref": "#/definitions/annotated_parameter", "description": "接触层电导率（S/m）。用于 ContactResistance。" }
+          }
+        }
+      },
+      "required": ["feature_name", "selections", "parameters"],
+      "allOf": [
+        {
+          "if": {
+            "properties": { "feature_name": { "const": "ElectricPotential" } }
+          },
+          "then": {
+            "properties": { "parameters": { "required": ["V0"] } }
+          }
+        }
+      ]
+    },
+
+    "initial_condition": {
+      "type": "object",
+      "label_cn": "初始条件",
+      "description_cn": "初始条件定义。每个物理接口可定义其初始条件（如传热初始温度、流体初始速度）。",
+      "properties": {
+        "selections": { "$ref": "#/definitions/boundary_selection" },
+        "feature_name": {
+          "type": "string",
+          "description": "初始条件的特征名称。如 'Temperature'（传热初始温度）、'Velocity'（流体初始速度）、'ElectricPotential'（电场初始电势）。"
+        },
+        "parameters": {
+          "type": "object",
+          "description": "初始条件参数。键为 COMSOL 参数名，值为带来源标注的参数。",
+          "additionalProperties": { "$ref": "#/definitions/annotated_parameter" }
+        },
+        "rationale": {
+          "type": "string",
+          "description": "该初始条件的设定理由，如 '皮肤表面暴露于室温，初始温度设为 34°C 而非核心体温 37°C'。"
+        }
+      },
+      "required": ["selections", "feature_name", "parameters"]
+    },
+
+    "material_assignment": {
+      "type": "object",
+      "label_cn": "材料指派",
+      "description_cn": "材料指派。每个域（domain）可以被指派一种材料，支持 COMSOL 内置库、自定义或外部库引用。",
+      "properties": {
+        "selections": {
+          "type": "object",
+          "description": "材料应用的域选择。",
+          "properties": {
+            "names": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "域选择名称列表，如 ['liver_tissue', 'blood_vessel']。"
+            },
+            "labels": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "人类可读的域描述。"
+            }
+          },
+          "required": ["names"]
+        },
+        "material": {
+          "type": "object",
+          "description": "材料定义。可以是 COMSOL 材料库引用，也可以是自定义材料参数。",
+          "properties": {
+            "source": {
+              "description": "材料来源。Agent 根据案例匹配结果选择合适的材料来源。",
+              "oneOf": [
+                { "const": "built_in", "label_cn": "COMSOL 内置材料", "description": "COMSOL 材料库中的标准材料" },
+                { "const": "custom", "label_cn": "用户自定义", "description": "用户自定义材料参数" },
+                { "const": "library", "label_cn": "外部材料库", "description": "从外部材料库导入（如 MatWeb）" }
+              ]
+            },
+            "name": {
+              "type": "string",
+              "description": "材料名称或标识。如 'Liver (human)'、'Air'、'PTFE'。"
+            },
+            "parameters": {
+              "type": "object",
+              "description": "自定义材料的物性参数。键为属性名（如 'k', 'rho', 'Cp', 'epsilonr', 'sigma'），值为带来源标注的参数。",
+              "additionalProperties": { "$ref": "#/definitions/annotated_parameter" }
+            }
+          },
+          "required": ["source"]
+        },
+        "rationale": {
+          "type": "string",
+          "description": "选择该材料的理由，如 '肝脏组织从 Bioheat 材料库选取，默认参数适用于此案例'。"
+        }
+      },
+      "required": ["selections", "material"]
+    },
+
+    "physics_interface": {
+      "type": "object",
+      "label_cn": "物理接口",
+      "description_cn": "物理接口定义。每个物理接口包含标识、求解配置、边界条件、初始条件和材料指派。多物理场模型可包含多个接口。",
+      "properties": {
+        "tag": {
+          "type": "string",
+          "description": "COMSOL 物理接口短标签，如 'ht'（HeatTransfer）、'solid'（SolidMechanics）、'spf'（LaminarFlow）、'creep'（CreepingFlow）、'es'（Electrostatics）。用于在耦合关系中引用。",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "comsol_interface": {
+          "type": "string",
+          "description": "COMSOL Java API 中的完整接口名称。如 'HeatTransfer'、'SolidMechanics'、'LaminarFlow'、'CreepingFlow'、'TurbulentFlowkeps'、'Electrostatics'、'ConductiveMedia'、'ElectromagneticWaves'、'ElectromagneticWavesFrequencyDomain'、'BioHeat'。"
+        },
+        "domain": {
+          "description": "物理域分类。用于检索相似案例和推理匹配。",
+          "oneOf": [
+            { "const": "heat_transfer", "label_cn": "传热", "description": "传热物理域（含热传导、对流、辐射）" },
+            { "const": "structural_mechanics", "label_cn": "结构力学", "description": "结构力学物理域（含线弹性、塑性、大变形）" },
+            { "const": "fluid_dynamics", "label_cn": "流体动力学", "description": "流体动力学物理域（含层流、湍流）" },
+            { "const": "electromagnetics", "label_cn": "电磁学", "description": "电磁学物理域（含静电、静磁、电磁波）" }
+          ]
+        },
+        "sub_domain": {
+          "type": "string",
+          "description": "子域分类（可选），如 'bioheat_transfer'、'laminar_flow'。用于更精确的案例匹配。"
+        },
+        "equation_form": {
+          "description": "方程形式。单物理场通常使用统一形式，多物理场耦合中不同接口可以用不同形式。",
+          "oneOf": [
+            { "const": "Stationary", "label_cn": "稳态", "description": "稳态求解，不随时间变化" },
+            { "const": "TimeDependent", "label_cn": "瞬态", "description": "瞬态求解，随时间演化" },
+            { "const": "FrequencyDomain", "label_cn": "频域", "description": "频域求解，适用于简谐激励下的响应" }
+          ],
+          "default": "Stationary"
+        },
+        "equation_form_source": { "$ref": "#/definitions/source_info" },
+
+        "boundary_conditions": {
+          "type": "array",
+          "description": "该物理接口的所有边界条件列表。Agent 应在此列出所有非默认边界条件（默认边界如 ThermalInsulation、Free、Symmetry 可由 Command Engine B 自动补充）。",
+          "items": { "$ref": "#/definitions/physics_interface_bc" }
+        },
+
+        "initial_conditions": {
+          "type": "array",
+          "description": "该物理接口的初始条件列表。通常每个接口有 0-1 个初始条件（如传热需初始温度、流体需初始速度）。",
+          "items": { "$ref": "#/definitions/initial_condition" }
+        },
+
+        "material_assignments": {
+          "type": "array",
+          "description": "该物理接口涉及的材料指派列表。注意：材料指派通常跨物理接口共享，此处列出的是该接口相关的材料。",
+          "items": { "$ref": "#/definitions/material_assignment" }
+        },
+
+        "mesh_hints": {
+          "type": "object",
+          "description": "与该物理接口相关的网格提示。不同的物理场对网格有不同的要求（如电磁波传播需 λ/10 细网格，传热可粗网格）。",
+          "properties": {
+            "max_element_size": { "$ref": "#/definitions/annotated_parameter", "description": "该物理区域的最大单元尺寸提示。" },
+            "min_element_size": { "$ref": "#/definitions/annotated_parameter", "description": "该物理区域的最小单元尺寸提示。" },
+            "boundary_layers": {
+              "type": "boolean",
+              "description": "是否需要边界层网格（如流体壁面附近需边界层以解析边界层速度梯度）。"
+            },
+            "narrow_region_resolution": {
+              "type": "number",
+              "description": "狭窄区域分辨率参数（COMSOL 网格设置）。0=不强制加密，1=标准加密。",
+              "default": 1
+            }
+          }
+        }
+      },
+      "required": ["tag", "comsol_interface", "domain", "boundary_conditions"]
+    },
+
+    "coupling": {
+      "type": "object",
+      "label_cn": "多物理场耦合",
+      "description_cn": "多物理场耦合定义。描述两个物理接口之间的耦合关系和方向。",
+      "properties": {
+        "from_tag": {
+          "type": "string",
+          "description": "源物理接口标签。如 'em'（电磁场）、'ht'（传热）。"
+        },
+        "to_tag": {
+          "type": "string",
+          "description": "目标物理接口标签。如 'ht'（传热，表示电磁加热产生热源）。"
+        },
+        "coupling_type": {
+          "type": "string",
+          "description": "耦合类型。Agent 从案例库匹配后自主选择。",
+          "oneOf": [
+            { "const": "electromagnetic_heating", "label_cn": "电磁加热", "description": "焦耳热/介电损耗作为传热源项" },
+            { "const": "thermal_expansion", "label_cn": "热膨胀", "description": "温度场导致结构热应变" },
+            { "const": "conjugate_heat_transfer", "label_cn": "共轭传热", "description": "流体-固体耦合传热" },
+            { "const": "electrostatic_force", "label_cn": "静电力", "description": "电场对结构施加静电力的耦合" },
+            { "const": "acoustic_structure", "label_cn": "声-结构耦合", "description": "声压与结构振动的相互作用" },
+            { "const": "fluid_structure_interaction", "label_cn": "流-固耦合", "description": "流体压力与结构变形的双向耦合" },
+            { "const": "thermoviscous_acoustics", "label_cn": "热黏性声学", "description": "热黏性效应影响声传播" },
+            { "const": "piezoelectric_effect", "label_cn": "压电效应", "description": "电场-机械应力的双向线性耦合" }
+          ]
+        },
+        "direction": {
+          "description": "耦合方向。Agent 需根据物理机制判断耦合强度后选择合适的耦合方向。",
+          "oneOf": [
+            { "const": "one_way", "label_cn": "单向耦合", "description": "场 A 影响场 B，但 B 不反馈给 A（如电磁→传热且材料属性不变）" },
+            { "const": "two_way", "label_cn": "双向耦合", "description": "场 A 和场 B 相互影响（如电磁←→传热，温度影响电导率）" },
+            { "const": "fully_coupled", "label_cn": "全耦合", "description": "非线性迭代求解，每一步同时更新所有场" }
+          ]
+        },
+        "coupling_type_source": { "$ref": "#/definitions/source_info", "description": "耦合类型选择的来源标注。" },
+        "direction_source": { "$ref": "#/definitions/source_info", "description": "耦合方向选择的来源标注。" },
+        "rationale": {
+          "type": "string",
+          "description": "该耦合设置的物理理由。如 '温度变化 < 5°C，材料属性几乎不变，单向耦合即可；若 ΔT > 20°C 需全耦合。'"
+        }
+      },
+      "required": ["from_tag", "to_tag", "coupling_type", "direction"]
+    },
+
+    "solver_settings": {
+      "type": "object",
+      "label_cn": "求解器设置",
+      "description_cn": "求解器全局设置。包括时间步、容差、求解顺序等。",
+      "properties": {
+        "study_type": {
+          "description": "整体研究类型。多物理场耦合时定义求解流程顺序。",
+          "oneOf": [
+            { "const": "stationary", "label_cn": "稳态", "description": "稳态求解，无时间项" },
+            { "const": "time_dependent", "label_cn": "瞬态", "description": "瞬态求解，含时间项" },
+            { "const": "frequency_transient", "label_cn": "频域-瞬态顺序耦合", "description": "先频域求解后瞬态求解（如电磁加热+传热）" },
+            { "const": "frequency_stationary", "label_cn": "频域-稳态顺序耦合", "description": "先频域后稳态顺序求解" },
+            { "const": "parametric", "label_cn": "参数化", "description": "扫描参数变化求解" }
+          ]
+        },
+        "time_settings": {
+          "type": "object",
+          "description": "时间相关设置（仅 study_type=time_dependent 需要）。",
+          "properties": {
+            "time_range": {
+              "type": "string",
+              "description": "时间范围表达式。如 'range(0, 15, 600)' 表示从 0 到 600s，步长 15s。"
+            },
+            "time_unit": {
+              "type": "string",
+              "description": "时间单位。如 's'、'min'、'h'。",
+              "default": "s"
+            },
+            "relative_tolerance": {
+              "type": "number",
+              "description": "相对容差。默认 0.01。"
+            }
+          },
+          "required": ["time_range"]
+        },
+        "frequency_settings": {
+          "type": "object",
+          "description": "频率相关设置（仅含电磁波求解时需要）。",
+          "properties": {
+            "frequency": {
+              "type": "string",
+              "description": "工作频率。如 '2.45[GHz]'、'35[GHz]'。"
+            },
+            "frequency_unit": {
+              "type": "string",
+              "description": "频率单位。",
+              "default": "GHz"
+            }
+          },
+          "required": ["frequency"]
+        },
+        "parametric_sweep": {
+          "type": "object",
+          "description": "参数化扫描设置（可选）。",
+          "properties": {
+            "parameter_name": {
+              "type": "string",
+              "description": "扫描参数名，如 'omega_b'、'power_input'。"
+            },
+            "values": {
+              "type": "array",
+              "description": "扫描值列表，如 [\"0.0036[1/s]\", \"0.0064[1/s]\", \"0.01[1/s]\"]。",
+              "items": { "type": "string" }
+            }
+          },
+          "required": ["parameter_name", "values"]
+        },
+        "solver_sequence_hints": {
+          "type": "array",
+          "description": "求解步骤顺序提示。多物理场耦合时 Control Engine B 需要知道求解顺序。",
+          "items": {
+            "type": "object",
+            "properties": {
+              "step_type": {
+                "description": "求解步骤类型。",
+                "oneOf": [
+                  { "const": "stationary", "label_cn": "稳态", "description": "稳态求解步骤" },
+                  { "const": "time_dependent", "label_cn": "瞬态", "description": "瞬态求解步骤" },
+                  { "const": "frequency_domain", "label_cn": "频域", "description": "频域求解步骤" },
+                  { "const": "parametric", "label_cn": "参数化", "description": "参数化扫描步骤" }
+                ]
+              },
+              "physics_tags": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "该步骤涉及哪些物理接口。如 ['em']、['ht']、['em', 'ht']。"
+              },
+              "description": {
+                "type": "string",
+                "description": "该步骤的说明。如 '先求解频域电磁场，再以电磁热源驱动瞬态传热'。"
+              }
+            },
+            "required": ["step_type", "physics_tags"]
+          }
+        }
+      },
+      "required": ["study_type"]
+    }
+  },
+
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "BC Schema 规范的版本号。Agent 和 Command Engine 应检查此版本以确定兼容性。",
+      "enum": ["1.0", "1.0.0"],
+      "default": "1.0"
+    },
+
+    "metadata": {
+      "type": "object",
+      "description": "BC Schema 实例的元数据。记录生成场景、时间、用户输入等信息，用于追溯和调试。",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "模型标题。如 '肝肿瘤射频消融模型边界条件配置'。",
+          "examples": ["射频肝肿瘤消融", "微波热疗模型边界条件"]
+        },
+        "description": {
+          "type": "string",
+          "description": "模型说明。简要描述物理场景和关键假设。",
+          "examples": ["多物理场耦合：Electric Currents (DC) + Bioheat Transfer，模拟射频消融过程中组织温度分布和损伤区域。"]
+        },
+        "tags": {
+          "type": "object",
+          "description": "场景标签。用于案例匹配和检索。",
+          "properties": {
+            "physics_domain": {
+              "description": "主物理域。",
+              "oneOf": [
+                { "const": "heat_transfer", "label_cn": "传热", "description": "传热物理域" },
+                { "const": "structural_mechanics", "label_cn": "结构力学", "description": "结构力学物理域" },
+                { "const": "fluid_dynamics", "label_cn": "流体动力学", "description": "流体动力学物理域" },
+                { "const": "electromagnetics", "label_cn": "电磁学", "description": "电磁学物理域" },
+                { "const": "multiphysics", "label_cn": "多物理场", "description": "耦合两个及以上物理域" }
+              ]
+            },
+            "sub_domain": { "type": "string", "description": "子域（可选），如 'bioheat_transfer'、'electromagnetic_heating'。" },
+            "dimension": {
+              "description": "模型维度。",
+              "oneOf": [
+                { "const": "0D", "label_cn": "0 维（集总参数）", "description": "集总参数模型" },
+                { "const": "1D", "label_cn": "一维", "description": "一维模型" },
+                { "const": "2D", "label_cn": "二维", "description": "二维模型" },
+                { "const": "2D_axisymmetric", "label_cn": "二维轴对称", "description": "二维轴对称模型" },
+                { "const": "3D", "label_cn": "三维", "description": "三维模型" }
+              ]
+            },
+            "study_type": { "type": "string", "description": "研究类型。" },
+            "geometry_type": { "type": "string", "description": "几何类型描述，如 'multilayer_slab'、'cylinder_with_probe'。" },
+            "application": { "type": "string", "description": "应用场景，如 'tumor_ablation'、'skin_diagnosis'、'heat_sink_design'。" },
+            "custom_tags": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "自定义标签数组，用于扩展检索维度。"
+            }
+          }
+        },
+        "generated_by": {
+          "type": "string",
+          "description": "生成此实例的 Agent 标识，如 'agent_A_v1.0'。",
+          "default": "agent_A"
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "生成时间戳（ISO 8601 格式）。"
+        },
+        "user_query": {
+          "type": "string",
+          "description": "用户的原始自然语言输入。用于追溯和复盘。",
+          "examples": ["我想模拟一个射频消融，肝脏中有肿瘤，探针插入后加热使肿瘤坏死。"]
+        },
+        "matched_cases": {
+          "type": "array",
+          "description": "Agent 在推理过程中参考的案例 ID 列表。用于用户审阅决策依据。",
+          "items": { "type": "string" },
+          "examples": [["tumor_ablation_001", "microwave_therapy_001"]]
+        },
+        "reasoning_summary": {
+          "type": "string",
+          "description": "Agent 的推理过程摘要。简述 Agent 如何从用户描述走到最终 schema 实例的关键决策路径。"
+        }
+      },
+      "required": ["title", "tags", "generated_at"]
+    },
+
+    "physics_interfaces": {
+      "type": "array",
+      "description": "物理接口列表。单物理场模型包含 1 个接口，多物理场模型包含 2 个及以上接口。每个接口独立定义其边界条件、初始条件、材料和网格提示。",
+      "items": { "$ref": "#/definitions/physics_interface" },
+      "minItems": 1
+    },
+
+    "couplings": {
+      "type": "array",
+      "description": "多物理场耦合列表（可选）。仅当 physics_interfaces 包含 2 个以上接口且存在耦合关系时需要。每个耦合定义一对接口间的耦合类型和方向。",
+      "items": { "$ref": "#/definitions/coupling" }
+    },
+
+    "global_solver_settings": {
+      "description": "全局求解器设置。覆盖单个物理接口的方程形式设置，定义整体求解流程。对于单物理场模型，此设置与接口的 equation_form 一致。",
+      "$ref": "#/definitions/solver_settings"
+    },
+
+    "global_mesh_hints": {
+      "type": "object",
+      "description": "全局网格策略提示（可选）。当需要整体网格控制时使用，优先级低于各物理接口的 mesh_hints。",
+      "properties": {
+        "resolution_of_narrow_regions": {
+          "type": "number",
+          "description": "狭窄区域分辨率。0=关闭（避免过度加密），1=开启（默认）。",
+          "default": 1
+        },
+        "max_element_size_global": { "$ref": "#/definitions/annotated_parameter", "description": "全局最大单元尺寸。" },
+        "min_element_size_global": { "$ref": "#/definitions/annotated_parameter", "description": "全局最小单元尺寸。" },
+        "boundary_layer_settings": {
+          "type": "object",
+          "description": "边界层网格设置。",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "num_layers": { "type": "integer", "description": "边界层数。" },
+            "stretching_factor": { "type": "number", "description": "拉伸因子。" },
+            "thickness": { "$ref": "#/definitions/annotated_parameter", "description": "边界层总厚度。" }
+          }
+        }
+      }
+    }
+  },
+
+  "required": ["schema_version", "metadata", "physics_interfaces"],
+
+  "examples": [
+    {
+      "schema_version": "1.0",
+      "metadata": {
+        "title": "肝肿瘤射频消融边界条件配置",
+        "description": "射频消融模型，Electric Currents (DC) + Bioheat Transfer 耦合。组织外壁固定 37°C，电极 22V 激励。",
+        "tags": {
+          "physics_domain": "multiphysics",
+          "sub_domain": "electromagnetic_heating",
+          "dimension": "3D",
+          "study_type": "time_dependent",
+          "geometry_type": "cylinder_with_probe",
+          "application": "tumor_ablation"
+        },
+        "generated_at": "2026-07-17T10:30:00Z",
+        "user_query": "我想模拟射频消融肝肿瘤，探针插入肝脏加热",
+        "matched_cases": ["tumor_ablation_001"],
+        "reasoning_summary": "匹配案例 tumor_ablation_001：识别为生物传热+电热耦合，选择 Bioheat Transfer + Electric Currents，DC 近似 RF，组织外壁固定体温，电极施加电压。"
+      },
+      "physics_interfaces": [
+        {
+          "tag": "ec",
+          "comsol_interface": "ElectricCurrents",
+          "domain": "electromagnetics",
+          "equation_form": "Stationary",
+          "equation_form_source": { "source": "agent_inferred", "evidence": "电场建立时间 << 热过程，稳态近似合理", "confidence": "high" },
+          "boundary_conditions": [
+            {
+              "feature_name": "ElectricPotential",
+              "selections": {
+                "names": ["electrode_surfaces"],
+                "labels": ["电极表面"]
+              },
+              "rationale": "主动电极施加电压产生电场，经焦耳热升温",
+              "parameters": {
+                "V0": {
+                  "expression": "22[V]",
+                  "numeric_value": 22,
+                  "unit": "V",
+                  "source": "agent_inferred",
+                  "evidence": "案例 tumor_ablation_001 标准设置",
+                  "confidence": "high"
+                }
+              }
+            },
+            {
+              "feature_name": "Ground",
+              "selections": {
+                "names": ["tissue_exterior_walls"],
+                "labels": ["组织外壁"]
+              },
+              "rationale": "单极射频消融的标准参考电极配置",
+              "parameters": {}
+            }
+          ],
+          "material_assignments": [
+            {
+              "selections": { "names": ["liver_tissue"], "labels": ["肝脏组织"] },
+              "material": { "source": "library", "name": "Liver (human) - Bioheat" },
+              "rationale": "肝脏组织材料属性从 Bioheat 材料库选取"
+            },
+            {
+              "selections": { "names": ["electrode"], "labels": ["电极"] },
+              "material": {
+                "source": "custom",
+                "name": "Stainless Steel",
+                "parameters": {
+                  "sigma": { "expression": "1e8[S/m]", "source": "default" },
+                  "k": { "expression": "18[W/(m*K)]", "source": "default" }
+                }
+              },
+              "rationale": "电极材料使用不锈钢典型值"
+            }
+          ]
+        },
+        {
+          "tag": "ht",
+          "comsol_interface": "HeatTransfer",
+          "domain": "heat_transfer",
+          "sub_domain": "bioheat_transfer",
+          "equation_form": "TimeDependent",
+          "equation_form_source": { "source": "default", "confidence": "high" },
+          "boundary_conditions": [
+            {
+              "feature_name": "TemperatureBoundary",
+              "selections": {
+                "names": ["tissue_exterior_walls", "blood_vessel_walls"],
+                "labels": ["组织外壁", "血管壁"]
+              },
+              "rationale": "身体核心温度 37°C，域尺寸足够大确保该假设有效",
+              "parameters": {
+                "T0": {
+                  "expression": "37[degC]",
+                  "numeric_value": 37,
+                  "unit": "degC",
+                  "source": "agent_inferred",
+                  "evidence": "案例 tumor_ablation_001：组织外壁距热源>2.5倍影响区半径时固定体温成立",
+                  "confidence": "high"
+                }
+              }
+            }
+          ],
+          "initial_conditions": [
+            {
+              "selections": { "names": ["all_tissue"], "labels": ["所有组织域"] },
+              "feature_name": "Temperature",
+              "parameters": {
+                "T": {
+                  "expression": "37[degC]",
+                  "source": "agent_inferred",
+                  "evidence": "初始时刻组织温度等于核心体温",
+                  "confidence": "high"
+                }
+              },
+              "rationale": "组织初始温度等于体温"
+            }
+          ],
+          "material_assignments": [
+            {
+              "selections": { "names": ["liver_tissue"], "labels": ["肝脏组织"] },
+              "material": { "source": "library", "name": "Liver (human) - Bioheat" },
+              "rationale": "使用 Bioheat 材料库，含灌注率和 Arrhenius 参数"
+            }
+          ]
+        }
+      ],
+      "couplings": [
+        {
+          "from_tag": "ec",
+          "to_tag": "ht",
+          "coupling_type": "electromagnetic_heating",
+          "direction": "one_way",
+          "coupling_type_source": {
+            "source": "agent_inferred",
+            "evidence": "DC 近似 RF，焦耳热 Q = sigma*|E|^2 作为传热源项",
+            "confidence": "high"
+          },
+          "direction_source": {
+            "source": "agent_inferred",
+            "evidence": "温度变化下组织电导率变化可忽略，单向耦合足够",
+            "confidence": "high"
+          },
+          "rationale": "DC 电加热传给传热，无需反向耦合"
+        }
+      ],
+      "global_solver_settings": {
+        "study_type": "time_dependent",
+        "time_settings": {
+          "time_range": "range(0, 15, 600)",
+          "time_unit": "s",
+          "relative_tolerance": 0.01
+        }
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "metadata": {
+        "title": "微波热疗边界条件配置",
+        "description": "2.45GHz 同轴缝隙天线微波加热肿瘤，电磁波频域+Bioheat瞬态单向耦合。",
+        "tags": {
+          "physics_domain": "multiphysics",
+          "dimension": "2D_axisymmetric",
+          "study_type": "frequency_transient",
+          "application": "microwave_coagulation_therapy"
+        },
+        "generated_at": "2026-07-17T11:00:00Z",
+        "user_query": "2.45GHz 微波天线加热肝脏肿瘤，同轴缝隙天线",
+        "matched_cases": ["microwave_therapy_001"]
+      },
+      "physics_interfaces": [
+        {
+          "tag": "em",
+          "comsol_interface": "ElectromagneticWavesFrequencyDomain",
+          "domain": "electromagnetics",
+          "equation_form": "FrequencyDomain",
+          "boundary_conditions": [
+            {
+              "feature_name": "PerfectElectricConductor",
+              "selections": { "names": ["coaxial_outer_walls"], "labels": ["同轴外导体"] },
+              "rationale": "金属导体以 PEC 边界条件替代，不显式建模",
+              "parameters": {}
+            },
+            {
+              "feature_name": "CoaxialPort",
+              "selections": { "names": ["feed_port"], "labels": ["馈电端口"] },
+              "mode": {
+                "type": "TEM",
+                "source": { "source": "default" }
+              },
+              "parameters": {
+                "power": {
+                  "expression": "10[W]",
+                  "source": "agent_inferred",
+                  "evidence": "案例 microwave_therapy_001 标准治疗功率",
+                  "confidence": "high"
+                }
+              },
+              "rationale": "同轴端口激励，TEM 主模"
+            },
+            {
+              "feature_name": "ScatteringBoundaryCondition",
+              "selections": { "names": ["exterior_boundaries"], "labels": ["外部截断边界"] },
+              "rationale": "散射边界吸收出射波，模拟无限域",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "tag": "ht",
+          "comsol_interface": "HeatTransfer",
+          "domain": "heat_transfer",
+          "sub_domain": "bioheat_transfer",
+          "equation_form": "TimeDependent",
+          "boundary_conditions": [
+            {
+              "feature_name": "ThermalInsulation",
+              "selections": { "names": ["tissue_exterior"], "labels": ["组织外边界"] },
+              "rationale": "微波穿透深度有限，远场无热通量",
+              "parameters": {}
+            }
+          ],
+          "initial_conditions": [
+            {
+              "selections": { "names": ["liver_tissue"], "labels": ["肝脏组织"] },
+              "feature_name": "Temperature",
+              "parameters": {
+                "T": { "expression": "37[degC]", "source": "default" }
+              },
+              "rationale": "初始体温"
+            }
+          ]
+        }
+      ],
+      "couplings": [
+        {
+          "from_tag": "em",
+          "to_tag": "ht",
+          "coupling_type": "electromagnetic_heating",
+          "direction": "one_way",
+          "rationale": "温度变化 < 50°C，但材料属性变化可能显著。该案例使用单向耦合简化，若需更精确可升级为全耦合"
+        }
+      ],
+      "global_solver_settings": {
+        "study_type": "frequency_transient",
+        "time_settings": {
+          "time_range": "range(0, 15, 600)",
+          "time_unit": "s"
+        },
+        "frequency_settings": {
+          "frequency": "2.45[GHz]"
+        },
+        "solver_sequence_hints": [
+          {
+            "step_type": "frequency_domain",
+            "physics_tags": ["em"],
+            "description": "先求解 2.45GHz 频域电磁场，计算 SAR 分布"
+          },
+          {
+            "step_type": "time_dependent",
+            "physics_tags": ["ht"],
+            "description": "以电磁热源驱动瞬态传热，输出温度场"
+          }
+        ]
+      }
+    }
+  ]
+}

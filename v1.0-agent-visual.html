@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BC Agent v1.0 — 对话式 BC 设置 Agent 架构可视化</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232738;
+    --border: #2d3248;
+    --text: #e8eaf0;
+    --text2: #9498b0;
+    --accent: #6c8cff;
+    --accent2: #4fc9a0;
+    --accent3: #f5a14c;
+    --accent4: #f5717a;
+    --green: #4fc9a0;
+    --orange: #f5a14c;
+    --blue: #6c8cff;
+    --pink: #f5717a;
+    --purple: #a78bfa;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    line-height: 1.6;
+    padding: 40px 20px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 50px;
+    padding: 40px 20px;
+    background: linear-gradient(135deg, var(--surface) 0%, #141829 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle at 30% 50%, rgba(108,140,255,0.04) 0%, transparent 50%),
+                radial-gradient(circle at 70% 50%, rgba(79,201,160,0.03) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  .header h1 {
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin-bottom: 8px;
+    position: relative;
+  }
+  .header h1 span { background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header .subtitle {
+    font-size: 18px;
+    color: var(--text2);
+    position: relative;
+  }
+  .header .badge-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+    position: relative;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text2);
+  }
+  .badge .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .dot.blue { background: var(--blue); }
+  .dot.green { background: var(--green); }
+  .dot.orange { background: var(--orange); }
+  .dot.pink { background: var(--pink); }
+  .dot.purple { background: var(--purple); }
+
+  /* Section */
+  .section {
+    margin-bottom: 40px;
+  }
+  .section-title {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-title .num {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    background: var(--surface2);
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+
+  /* Cards */
+  .card-grid {
+    display: grid;
+    gap: 16px;
+  }
+  .card-grid-2 { grid-template-columns: 1fr 1fr; }
+  .card-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card-grid-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: rgba(108,140,255,0.3); }
+  .card .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card .card-body { font-size: 13px; color: var(--text2); line-height: 1.7; }
+  .card .card-body strong { color: var(--text); }
+  .card .card-body code {
+    background: var(--surface2);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: var(--accent2);
+  }
+
+  /* Agent Loop Diagram */
+  .loop-container {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 30px;
+    position: relative;
+    overflow: hidden;
+  }
+  .loop-diagram {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    position: relative;
+  }
+  .loop-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    position: relative;
+  }
+  .loop-node {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 22px;
+    text-align: center;
+    min-width: 100px;
+    position: relative;
+  }
+  .loop-node .node-label {
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .loop-node .node-desc {
+    font-size: 11px;
+    color: var(--text2);
+  }
+  .loop-node.pink .node-label { color: var(--pink); }
+  .loop-node.blue .node-label { color: var(--blue); }
+  .loop-node.green .node-label { color: var(--green); }
+  .loop-node.orange .node-label { color: var(--orange); }
+  .loop-node.purple .node-label { color: var(--purple); }
+
+  .loop-arrow {
+    font-size: 20px;
+    color: var(--text2);
+    flex-shrink: 0;
+  }
+  .loop-arrow-down {
+    display: block;
+    text-align: center;
+    font-size: 16px;
+    color: var(--text2);
+    padding: 4px 0;
+    line-height: 1;
+  }
+  .loop-sidebar {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    color: var(--text2);
+    text-align: right;
+    line-height: 1.8;
+    border-left: 1px solid var(--border);
+    padding-left: 16px;
+  }
+  .loop-sidebar .highlight { color: var(--accent3); font-weight: 600; }
+
+  /* Tool boxes */
+  .tool-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+  .tool-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .tool-box::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4px;
+    height: 100%;
+  }
+  .tool-box.tool-1::before { background: var(--blue); }
+  .tool-box.tool-2::before { background: var(--orange); }
+  .tool-box.tool-3::before { background: var(--green); }
+  .tool-box .tool-name {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    font-family: 'JetBrains Mono', 'Cascadia Code', monospace;
+  }
+  .tool-box .tool-desc { font-size: 12px; color: var(--text2); margin-bottom: 10px; }
+  .tool-box .tool-detail { font-size: 11px; color: var(--text2); line-height: 1.7; }
+  .tool-box .tool-detail code {
+    background: var(--surface2);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+  .tool-box.tool-1 .tool-name { color: var(--blue); }
+  .tool-box.tool-2 .tool-name { color: var(--orange); }
+  .tool-box.tool-3 .tool-name { color: var(--green); }
+
+  /* Comparison table */
+  .comp-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .comp-table th {
+    background: var(--surface2);
+    padding: 12px 16px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .comp-table td {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+  }
+  .comp-table tr:first-child td { border-top: none; }
+  .comp-table td:first-child { font-weight: 500; color: var(--text); white-space: nowrap; }
+  .comp-table .highlight-row td { background: rgba(108,140,255,0.05); }
+  .comp-table .check { color: var(--green); }
+  .comp-table .cross { color: var(--pink); }
+  .comp-table .warn { color: var(--orange); }
+
+  /* Dialogue */
+  .dialogue {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .dialogue .msg {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .dialogue .msg:last-child { border-bottom: none; }
+  .dialogue .msg .avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .dialogue .msg.user .avatar { background: rgba(108,140,255,0.15); color: var(--blue); }
+  .dialogue .msg.agent .avatar { background: rgba(79,201,160,0.15); color: var(--green); }
+  .dialogue .msg.internal .avatar { background: rgba(245,161,76,0.15); color: var(--orange); font-size: 9px; }
+  .dialogue .msg .bubble { font-size: 13px; line-height: 1.7; color: var(--text2); }
+  .dialogue .msg .bubble strong { color: var(--text); }
+  .dialogue .msg .bubble .highlight-internal { color: var(--orange); font-size: 11px; }
+  .dialogue .msg.user .bubble { color: var(--text); }
+
+  /* Architecture layers */
+  .arch-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .arch-layer {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    border-bottom: 1px solid var(--border);
+  }
+  .arch-layer:last-child { border-bottom: none; }
+  .arch-layer .layer-label {
+    padding: 14px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-right: 1px solid var(--border);
+  }
+  .arch-layer .layer-content {
+    padding: 14px 16px;
+    font-size: 12px;
+    color: var(--text2);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .arch-layer .layer-content .chip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: var(--text);
+  }
+  .arch-layer.layer-0 .layer-label { color: var(--purple); }
+  .arch-layer.layer-1 .layer-label { color: var(--blue); }
+  .arch-layer.layer-2 .layer-label { color: var(--green); }
+  .arch-layer.layer-3 .layer-label { color: var(--orange); }
+  .arch-layer.layer-4 .layer-label { color: var(--pink); }
+
+  /* Decision points */
+  .decision-row {
+    display: flex;
+    gap: 16px;
+    margin-top: 12px;
+  }
+  .decision-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .decision-card .q {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--accent3);
+  }
+  .decision-card .a {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.6;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .card-grid-2, .card-grid-3, .card-grid-4 { grid-template-columns: 1fr; }
+    .tool-grid { grid-template-columns: 1fr; }
+    .loop-sidebar { position: static; transform: none; border-left: none; padding-left: 0; text-align: center; margin-top: 16px; }
+    .loop-row { flex-wrap: wrap; justify-content: center; }
+    .arch-layer { grid-template-columns: 1fr; }
+    .arch-layer .layer-label { border-right: none; border-bottom: 1px solid var(--border); }
+    .decision-row { flex-direction: column; }
+  }
+
+  /* Collapsible stage */
+  .stage-section { margin-bottom: 20px; }
+  .stage-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: default;
+    margin-bottom: 12px;
+  }
+  .stage-header .stage-num {
+    width: 24px; height: 24px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+  }
+  .stage-header .stage-title { font-size: 14px; font-weight: 600; flex: 1; }
+  .stage-header .stage-detail { font-size: 12px; color: var(--text2); }
+  .stage-header.week-1 .stage-num { background: rgba(108,140,255,0.15); color: var(--blue); }
+  .stage-header.week-2 .stage-num { background: rgba(79,201,160,0.15); color: var(--green); }
+  .stage-header.week-3 .stage-num { background: rgba(245,161,76,0.15); color: var(--orange); }
+  .stage-header.week-4 .stage-num { background: rgba(167,139,250,0.15); color: var(--purple); }
+
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+  .tag.exists { background: rgba(79,201,160,0.15); color: var(--green); }
+  .tag.new { background: rgba(108,140,255,0.15); color: var(--blue); }
+  .tag.missing { background: rgba(245,161,76,0.15); color: var(--orange); }
+  .tag.warning { background: rgba(245,113,122,0.15); color: var(--pink); }
+
+  .divider { height: 1px; background: var(--border); margin: 40px 0; }
+  .text-center { text-align: center; }
+  .mt-20 { margin-top: 20px; }
+  .mb-20 { margin-bottom: 20px; }
+  .gap-12 { gap: 12px; }
+  .flex { display: flex; }
+  .flex-1 { flex: 1; }
+
+  /* Stage table */
+  .stage-grid { display: grid; gap: 10px; }
+  .stage-item {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .stage-item .si-title { color: var(--text); font-weight: 500; }
+  .stage-item .si-detail { color: var(--text2); }
+  .stage-item .si-deliverable { color: var(--accent2); }
+  .stage-item .si-title code { background: var(--surface2); padding: 1px 5px; border-radius: 3px; font-size: 11px; }
+
+  @media (max-width: 700px) {
+    .stage-item { grid-template-columns: 1fr; gap: 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <h1><span>BC Agent</span> v1.0</h1>
+    <p class="subtitle">基于 COMSOL 案例库专家判断链的对话式 BC 设置 Agent</p>
+    <div class="badge-row">
+      <span class="badge"><span class="dot blue"></span>Hybrid Agent</span>
+      <span class="badge"><span class="dot green"></span>ReAct Loop</span>
+      <span class="badge"><span class="dot orange"></span>3 Tools</span>
+      <span class="badge"><span class="dot pink"></span>Stateful</span>
+      <span class="badge"><span class="dot purple"></span>专用 Agent</span>
+    </div>
+  </div>
+
+  <!-- 1. Core Difference -->
+  <div class="section">
+    <div class="section-title"><span class="num">1</span>核心差异</div>
+    <div class="card-grid card-grid-3">
+      <div class="card">
+        <div class="card-title"><span>vs 直接问 LLM</span></div>
+        <div class="card-body">
+          一次性描述，缺了不提醒<br>
+          判断来源黑箱，不可审查<br>
+          不会告诉你哪里可能错<br>
+          <strong>BC Agent:</strong> 主动发现缺口追问补全，每条建议可追溯至具体案例和章节
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>vs 查阅案例库</span></div>
+        <div class="card-body">
+          需自行理解、类比、综合<br>
+          判断依据隐含在 PDF 中<br>
+          只能找最像的案例"抄"<br>
+          <strong>BC Agent:</strong> 自动综合多案例，按因子匹配，存的是判断链不是模板答案
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>vs RAG 问答系统</span></div>
+        <div class="card-body">
+          一问一答，无状态<br>
+          用户自己负责描述完整<br>
+          直接接受用户假设<br>
+          <strong>BC Agent:</strong> 有状态管理，检测缺口主动追问，检索否定知识后决定挑战还是接受
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Agent Loop -->
+  <div class="section">
+    <div class="section-title"><span class="num">2</span>Agent 循环 (ReAct)</div>
+    <div class="loop-container">
+      <div class="loop-diagram">
+        <div class="loop-row">
+          <div class="loop-node pink">
+            <div class="node-label">用户输入</div>
+            <div class="node-desc">自然语言描述模型</div>
+          </div>
+          <span class="loop-arrow">→</span>
+          <div class="loop-node blue">
+            <div class="node-label">感知</div>
+            <div class="node-desc">提取物理因子</div>
+          </div>
+          <span class="loop-arrow">→</span>
+          <div class="loop-node orange">
+            <div class="node-label">检索因子判断</div>
+            <div class="node-desc">retrieve_factor_judgments</div>
+          </div>
+        </div>
+        <span class="loop-arrow-down">↓</span>
+        <div class="loop-row">
+          <div class="loop-node green">
+            <div class="node-label">输出</div>
+            <div class="node-desc">BC JSON + 引用 + 假设清单</div>
+          </div>
+          <span class="loop-arrow">←</span>
+          <div class="loop-node blue">
+            <div class="node-label" style="border-color: var(--accent2);">思考</div>
+            <div class="node-desc">对比缺口 / 排序优先级<br>决定：追问 / 挑战 / 输出</div>
+          </div>
+          <span class="loop-arrow">←</span>
+          <div class="loop-node purple">
+            <div class="node-label" style="border-color: var(--purple);">观察</div>
+            <div class="node-desc">工具返回值 / 用户回答</div>
+          </div>
+        </div>
+        <div style="margin-top: 6px; display: flex; justify-content: center; gap: 30px; font-size: 11px; color: var(--text2);">
+          <span>↑ 未收敛则回到[思考]</span>
+          <span>↓ 收敛则进入[输出]</span>
+        </div>
+        <div class="loop-sidebar">
+          <div class="highlight">3 个自主决策点</div>
+          <div>信息够不够 → 追问还是输出</div>
+          <div>问哪个因子 → 优先级最高缺口</div>
+          <div>假设是否合理 → 挑战还是接受</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Architecture -->
+  <div class="section">
+    <div class="section-title"><span class="num">3</span>架构总览</div>
+    <div class="arch-container">
+      <div class="arch-layer layer-4">
+        <div class="layer-label"><span>用户层</span></div>
+        <div class="layer-content">
+          <span class="chip">自然语言描述</span>
+          <span style="color: var(--text2);">→</span>
+          <span class="chip">多轮对话</span>
+          <span style="color: var(--text2);">→</span>
+          <span class="chip">BC 建议报告</span>
+        </div>
+      </div>
+      <div class="arch-layer layer-3">
+        <div class="layer-label"><span>Agent 循环</span></div>
+        <div class="layer-content">
+          <span class="chip">Scaffold</span>
+          <span class="chip">Brain (LLM)</span>
+          <span class="chip">SessionState</span>
+          <span class="chip">Stage Manager</span>
+          <span style="color: var(--text2); font-size: 11px;">· 对话状态 · 收敛检测 · 阶段迁移</span>
+        </div>
+      </div>
+      <div class="arch-layer layer-2">
+        <div class="layer-label"><span>工具层</span></div>
+        <div class="layer-content">
+          <span class="chip" style="border-color: var(--blue);">factor_retrieve</span>
+          <span class="chip" style="border-color: var(--orange);">negation_check</span>
+          <span class="chip" style="border-color: var(--green);">magnitude_validate</span>
+        </div>
+      </div>
+      <div class="arch-layer layer-1">
+        <div class="layer-label"><span>知识层</span></div>
+        <div class="layer-content">
+          <span class="chip">结构化案例库</span>
+          <span class="chip">否定知识索引</span>
+          <span class="chip">量级校验规则</span>
+          <span style="color: var(--text2); font-size: 11px;">knowledge_base/structured/*.json</span>
+        </div>
+      </div>
+      <div class="arch-layer layer-0">
+        <div class="layer-label"><span>基础设施</span></div>
+        <div class="layer-content">
+          <span class="chip">LLM API</span>
+          <span class="chip">Tool 注册</span>
+          <span class="chip">File I/O</span>
+          <span style="color: var(--text2); font-size: 11px;">src/agent/brain.py · tool_base.py · config.py</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Tools -->
+  <div class="section">
+    <div class="section-title"><span class="num">4</span>三个工具</div>
+    <div class="tool-grid">
+      <div class="tool-box tool-1">
+        <div class="tool-name">retrieve_factor_judgments</div>
+        <div class="tool-desc">从知识库检索相关的专家判断链</div>
+        <div class="tool-detail">
+          输入: <code>query</code>, <code>mentioned_factors</code><br>
+          逻辑: 关键词检索 → <code>applicability_condition</code> 过滤 → criticality 排序<br>
+          输出: 匹配的 judgment 列表，含来源案例和章节
+        </div>
+      </div>
+      <div class="tool-box tool-2">
+        <div class="tool-name">retrieve_negation_knowledge</div>
+        <div class="tool-desc">检索场景下的常见错误和失效条件</div>
+        <div class="tool-detail">
+          输入: <code>scene</code><br>
+          来源: 从 <code>not_applicable_when</code> 字段聚合的否定知识索引<br>
+          输出: 预警列表 — "这个场景下容易犯什么错"
+        </div>
+      </div>
+      <div class="tool-box tool-3">
+        <div class="tool-name">validate_magnitude</div>
+        <div class="tool-desc">物理参数数量级校验</div>
+        <div class="tool-detail">
+          输入: <code>param_name</code>, <code>value</code>, <code>scene</code><br>
+          逻辑: ~15 条硬编码物理规则 (if-else, 非 LLM)<br>
+          输出: <span style="color:var(--green)">ok</span> / <span style="color:var(--orange)">warning</span> / <span style="color:var(--pink)">error</span> + 建议范围
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. State -->
+  <div class="section">
+    <div class="section-title"><span class="num">5</span>状态管理器 (SessionState)</div>
+    <div class="card-grid card-grid-2">
+      <div class="card">
+        <div class="card-title"><span>追踪什么</span></div>
+        <div class="card-body">
+          <code>mentioned_factors</code> — 用户已提到的物理因子<br>
+          <code>missing_factors</code> — Agent 发现的缺失因子（排序后）<br>
+          <code>queried_factors</code> — 已追问过的因子<br>
+          <code>user_choices</code> — 用户的假设决策记录<br>
+          <code>stage</code> — 当前对话阶段: eliciting / verifying / converging / output
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>收敛条件</span></div>
+        <div class="card-body">
+          1. 所有高影响因子（criticality=high）已覆盖<br>
+          2. 用户的假设都经过确认<br>
+          3. 至少追问过 1 轮<br><br>
+          <strong style="color: var(--accent2);">满足 → Agent 进入 output 阶段</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Dialogue Demo -->
+  <div class="section">
+    <div class="section-title"><span class="num">6</span>对话示例</div>
+
+    <div class="dialogue">
+      <div class="msg agent">
+        <div class="avatar">A</div>
+        <div class="bubble">
+          <strong>Agent:</strong> 你好，我是 BC Agent。请描述你要模拟的物理模型。<br>我会逐步引导你补全信息，最后给出边界条件建议。
+        </div>
+      </div>
+      <div class="msg user">
+        <div class="avatar">U</div>
+        <div class="bubble">
+          <strong>用户:</strong> 我要做皮肤热敷仿真，45°C 发热贴贴在皮肤上 3 分钟
+        </div>
+      </div>
+      <div class="msg internal">
+        <div class="avatar">⚙</div>
+        <div class="bubble">
+          <span class="highlight-internal">[内部 · 感知]</span><br>
+          提取因子: heat_source=surface_heating, temperature=45°C, duration=3min, material=biological_tissue<br>
+          <span class="highlight-internal">[内部 · 行动]</span> retrieve_factor_judgments("皮肤热敷 45°C 3min") → 返回 7 条判断<br>
+          <span class="highlight-internal">[内部 · 思考]</span> 缺失: geometry ❌ blood_perfusion ❌ boundary_exchange ❌ → 优先级: geometry(高)
+        </div>
+      </div>
+      <div class="msg agent">
+        <div class="avatar">A</div>
+        <div class="bubble">
+          <strong>Agent:</strong> 我需要了解你的皮肤模型结构。通常涉及表皮(~0.1mm)、真皮(1-2mm)、皮下组织等。你的模型是几层结构？每层大概多厚？
+        </div>
+      </div>
+      <div class="msg user">
+        <div class="avatar">U</div>
+        <div class="bubble">
+          <strong>用户:</strong> 三层结构：表皮 0.1mm，真皮 1.5mm，皮下组织 10mm
+        </div>
+      </div>
+      <div class="msg agent">
+        <div class="avatar">A</div>
+        <div class="bubble">
+          <strong>Agent:</strong> 热敷时间 3 分钟。案例库中超过 2 分钟的热敷血流灌注对温度分布有显著影响。你的模型需要考虑生物传热（血流换热）吗？
+        </div>
+      </div>
+      <div class="msg user">
+        <div class="avatar">U</div>
+        <div class="bubble">
+          <strong>用户:</strong> 不考虑，我用普通传热就行
+        </div>
+      </div>
+      <div class="msg internal">
+        <div class="avatar">⚙</div>
+        <div class="bubble">
+          <span class="highlight-internal">[内部 · 挑战触发]</span><br>
+          用户假设: 忽略血流<br>
+          retrieve_negation_knowledge("skin_heating")<br>
+          → 命中: "忽略血流导致皮下温度高估 1.5-2.5°C" (severity=high)<br>
+          → 决定挑战用户
+        </div>
+      </div>
+      <div class="msg agent">
+        <div class="avatar">A</div>
+        <div class="bubble">
+          <strong>Agent:</strong> <span style="color: var(--accent3);">⚠️</span> 需要注意：案例库中类似场景显示血流对皮下 1-2mm 处有约 1.5°C 影响。你是用离体皮肤还是活体组织？
+        </div>
+      </div>
+      <div class="msg user">
+        <div class="avatar">U</div>
+        <div class="bubble">
+          <strong>用户:</strong> 活体，但我只需要大致估算，不想增加模型复杂度
+        </div>
+      </div>
+      <div class="msg internal">
+        <div class="avatar">⚙</div>
+        <div class="bubble">
+          <span class="highlight-internal">[内部 · 收敛]</span><br>
+          高影响因子已覆盖 ✅, 用户确认 ✅ → <strong style="color: var(--green);">进入 output 阶段</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Final Output -->
+    <div style="background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 20px;">
+      <div style="font-size: 13px; font-weight: 600; margin-bottom: 12px; color: var(--accent2);">输出：BC 建议报告</div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 12px;">
+        <div>
+          <div style="color: var(--accent); margin-bottom: 6px; font-weight: 500;">【物理接口】</div>
+          <div style="color: var(--text2);">Heat Transfer in Solids <span style="color: var(--accent3);">(非 bioheat)</span></div>
+          <div style="color: var(--accent3); font-size: 11px;">⚠ 用户选择忽略血流，可能导致温度高估 ~1.5°C</div>
+        </div>
+        <div>
+          <div style="color: var(--accent); margin-bottom: 6px; font-weight: 500;">【边界条件】</div>
+          <div style="color: var(--text2);">顶面: 热通量 5000 W/m² (引用: tumor_ablation_001)</div>
+          <div style="color: var(--text2);">底面: 固定温度 37°C (域大小条件满足 ✅)</div>
+          <div style="color: var(--text2);">暴露表面: 对流 h=10 W/m²K (量级校验通过 ✅)</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+        <div style="font-size: 11px; color: var(--text2); display: flex; gap: 16px; flex-wrap: wrap;">
+          <span>✅ 可靠 — 来自案例库且有明确条件匹配</span>
+          <span style="color: var(--accent3);">⚠ 推测 — 知识库无直接依据</span>
+          <span style="color: var(--pink);">❌ 不确定 — 需用户验证</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 7. Decision Points -->
+  <div class="section">
+    <div class="section-title"><span class="num">7</span>三个自主决策点</div>
+    <div class="decision-row">
+      <div class="decision-card">
+        <div class="q">决策 1：信息够不够？</div>
+        <div class="a">Agent 对比已覆盖因子和 KB 中该场景涉及的因子列表。缺口为空 → 输出；缺口存在 → 追问优先级最高的因子。</div>
+      </div>
+      <div class="decision-card">
+        <div class="q">决策 2：问哪个因子？</div>
+        <div class="a">按 criticality（对结果的影响程度）排序。geometry=high, blood_perfusion=high, boundary=medium, radiation=low——优先问影响最大的。</div>
+      </div>
+      <div class="decision-card">
+        <div class="q">决策 3：假设是否合理？</div>
+        <div class="a">用户做出假设后，Agent 检索否定知识索引。有匹配且 severity=high → 挑战用户；无匹配或用户坚持且有合理理由 → 接受并标注风险。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Existing Assets -->
+  <div class="section">
+    <div class="section-title"><span class="num">8</span>现有资产</div>
+    <div class="card-grid card-grid-2">
+      <div class="card">
+        <div class="card-title"><span>代码</span></div>
+        <div class="card-body">
+          <span class="tag exists">已有</span> <code>src/agent/brain.py</code> — LLM 调用封装<br>
+          <span class="tag exists">已有</span> <code>src/agent/scaffold.py</code> — Agent 循环驱动（需改造）<br>
+          <span class="tag exists">已有</span> <code>src/agent/config.py</code> — API 配置<br>
+          <span class="tag exists">已有</span> <code>carrier.py</code> — 搬运工 pipeline<br>
+          <span class="tag new">新建</span> <code>src/agent/state.py</code> — SessionState<br>
+          <span class="tag new">新建</span> <code>src/agent/tools/factor_retrieve.py</code><br>
+          <span class="tag new">新建</span> <code>src/agent/tools/negation_check.py</code><br>
+          <span class="tag new">新建</span> <code>src/agent/tools/magnitude_validate.py</code>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>数据</span></div>
+        <div class="card-body">
+          <span class="tag exists">3 个</span> <code>knowledge_base/structured/*.json</code><br>
+          <span style="color: var(--text2);">· 02_tumor_ablation.json (12 条判断)</span><br>
+          <span style="color: var(--text2);">· 03_microwave_therapy.json</span><br>
+          <span style="color: var(--text2);">· 04_dielectric_probe.json</span><br>
+          <span class="tag new">新建</span> <code>knowledge_base/negation_index/scenes.json</code><br>
+          <span class="tag missing">缺失</span> <code>knowledge_base/raw_text/</code> (空目录)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. Roadmap -->
+  <div class="section">
+    <div class="section-title"><span class="num">9</span>4 周迭代路线</div>
+
+    <div class="stage-section">
+      <div class="stage-header week-1">
+        <div class="stage-num">W1</div>
+        <div class="stage-title">基建修复</div>
+        <div class="stage-detail">让推理工能正常调用知识库</div>
+        <span class="tag exists">已有基础</span>
+      </div>
+      <div class="stage-grid">
+        <div class="stage-item">
+          <div class="si-title">创建 <code>kb_search.py</code></div>
+          <div class="si-detail">读取 structured JSON，按 factor/scene 检索</div>
+          <div class="si-deliverable">可调用的检索函数</div>
+        </div>
+        <div class="stage-item">
+          <div class="si-title">验证工具链</div>
+          <div class="si-detail">web_search 确认可用，跑通 --dry-run</div>
+          <div class="si-deliverable">日志显示工具调用过程</div>
+        </div>
+        <div class="stage-item">
+          <div class="si-title">端到端测试</div>
+          <div class="si-detail">输入描述 → Agent 调用工具 → 返回结果</div>
+          <div class="si-deliverable">测试脚本</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-section">
+      <div class="stage-header week-2">
+        <div class="stage-num">W2</div>
+        <div class="stage-title">状态管理器 + 工具实现</div>
+        <div class="stage-detail">Agent 的核心能力</div>
+        <span class="tag new">核心开发</span>
+      </div>
+      <div class="stage-grid">
+        <div class="stage-item">
+          <div class="si-title">SessionState</div>
+          <div class="si-detail">known/missing/queried/stage/user_choices</div>
+          <div class="si-deliverable">state.py</div>
+        </div>
+        <div class="stage-item">
+          <div class="si-title">factor_retrieve + negation 索引</div>
+          <div class="si-detail">检索 + condition 过滤 + 聚合 not_applicable_when</div>
+          <div class="si-deliverable">2 个工具 + 否定索引</div>
+        </div>
+        <div class="stage-item">
+          <div class="si-title">Tool description</div>
+          <div class="si-detail">写清楚"什么时候用、怎么用"</div>
+          <div class="si-deliverable">集成进 prompt</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-section">
+      <div class="stage-header week-3">
+        <div class="stage-num">W3</div>
+        <div class="stage-title">Agent 循环整合 + 追问逻辑</div>
+        <div class="stage-detail">完整的对话式 Agent 流程</div>
+        <span class="tag new">核心开发</span>
+      </div>
+      <div class="stage-grid">
+        <div class="stage-item">
+          <div class="si-title">Scaffold 接入 State</div>
+          <div class="si-detail">每轮循环更新状态</div>
+          <div class="si-deliverable">改造后的 Scaffold</div>
+        </div>
+        <div class="stage-item">
+          <div class="si-title">差距分析 + 追问 prompt</div>
+          <div class="si-detail">已有因子 → 缺口 → 排序 → 生成追问</div>
+          <div class="si-deliverable">集成进循环</div>
+        </div>
+        <div class="stage-item">
+          <div class="si-title">收敛检测 + 2 个测试</div>
+          <div class="si-detail">完整信息→直接输出；缺信息→追问后输出</div>
+          <div class="si-deliverable">测试记录</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-section">
+      <div class="stage-header week-4">
+        <div class="stage-num">W4</div>
+        <div class="stage-title">量级校验 + 输出格式化 + Demo</div>
+        <div class="stage-detail">可演示的 MVP</div>
+        <span class="tag exists">收尾</span>
+      </div>
+      <div class="stage-grid">
+        <div class="stage-item">
+          <div class="si-title">magnitude_validate</div>
+          <div class="si-detail">~15 条传热参数校验规则</div>
+          <div class="si-deliverable">工具 + 规则库</div>
+        </div>
+        <div class="stage-item">
+          <div class="si-title">BC JSON + 假设清单生成</div>
+          <div class="si-detail">判断+用户选择→结构化输出</div>
+          <div class="si-deliverable">格式化模块</div>
+        </div>
+        <div class="stage-item">
+          <div class="si-title">Demo 脚本 + README</div>
+          <div class="si-detail">5 轮对话模拟，每步 Agent 日志可见</div>
+          <div class="si-deliverable">demo.py + README.md</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 10. Competition -->
+  <div class="section">
+    <div class="section-title"><span class="num">10</span>比赛答辩要点</div>
+    <div class="card-grid card-grid-2">
+      <div class="card">
+        <div class="card-title"><span>核心叙事</span></div>
+        <div class="card-body" style="font-size: 13px;">
+          "我们的 Agent 不教 AI 理解物理——而是把专家经验从 PDF 中解放出来，变成可检索、可组合、可追溯的判断链。"
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>三个创新点</span></div>
+        <div class="card-body">
+          <strong>判断链 vs 答案:</strong> 最小单元是"判断"不是"案例"<br>
+          <strong>否定知识索引:</strong> 主动预防常见错误，而非被动纠正<br>
+          <strong>对话式缺口发现:</strong> Agent 主动发现并追问缺失的关键因子
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: 16px;">
+      <div style="font-size: 13px; font-weight: 600; margin-bottom: 10px; color: var(--accent3);">评审常见问题</div>
+      <table class="comp-table">
+        <tr>
+          <td style="width: 25%;">这不就是 RAG 问答？</td>
+          <td>RAG 是被动的——用户问什么检索什么。我们的 Agent 有自己的"想法"：信息缺不缺、缺哪个、用户的假设对不对。它不是回答问题，是在执行"补全模型描述"的任务。</td>
+        </tr>
+        <tr>
+          <td>怎么知道自己缺什么？</td>
+          <td>知识库中每条判断标注了所属因子。Agent 把已提及因子和因子列表做差集得到缺失项，按 criticality 排序就是追问优先级。</td>
+        </tr>
+        <tr>
+          <td>否定知识索引的创新？</td>
+          <td>现有 AI 几乎不会主动告诉你"你可能会错"。否定知识索引存储"什么情况下不适用"和"新手常犯的错误"，让 Agent 有能力主动预警。这是从医学 AI 的"阴性预测值"概念迁移的。</td>
+        </tr>
+        <tr>
+          <td>Agent 会自己变好吗？</td>
+          <td>v1.0 Agent 本身不自进化。但"搬运工" pipeline 持续从新案例中提取判断链，知识库扩充后 Agent 能力自然提升——数据层面而非模型层面的迭代，换任何 LLM 基座模型不减能力。</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="divider"></div>
+  <div class="text-center" style="color: var(--text2); font-size: 12px; padding-bottom: 20px;">
+    BC Agent v1.0 · 基于 COMSOL 案例库的对话式 BC 设置 Agent · 2026-07-12
+  </div>
+
+</div>
+</body>
+</html>
