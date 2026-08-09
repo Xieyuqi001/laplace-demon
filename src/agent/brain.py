@@ -23,7 +23,14 @@ class Brain:
       brain.chat(messages, tools)  →  返回 Response
     """
 
-    def __init__(self, config: Optional[dict] = None):
+    MOCK_DRY_RUN_RESPONSE = "Dry-run mode: mock response. 已收到您的描述。让我查询知识库来分析这个场景。"
+
+    def __init__(self, config: Optional[dict] = None, dry_run: bool = False):
+        self.dry_run = dry_run
+        if dry_run:
+            # 演示模式不需要 API Key 或 LLM 配置
+            self.model = "mock"
+            return
         cfg = config or LLM_CONFIG
         self.model = cfg["model"]
         self.base_url = cfg["base_url"].rstrip("/")
@@ -45,6 +52,13 @@ class Brain:
           { "role": "assistant", "content": "..." or None,
             "tool_calls": [{"name": "...", "arguments": {...}}, ...] or None }
         """
+        if self.dry_run:
+            return {
+                "role": "assistant",
+                "content": self.MOCK_DRY_RUN_RESPONSE,
+                "tool_calls": None,
+            }
+
         body = {
             "model": self.model,
             "messages": messages,

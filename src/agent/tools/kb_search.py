@@ -17,14 +17,21 @@ def _load_all_judgments() -> list[dict]:
     kb_dir = os.path.join(os.path.dirname(__file__), "..", "..", "..", "knowledge_base", "structured")
     judgments = []
     for f in sorted(glob.glob(os.path.join(kb_dir, "*.json"))):
-        with open(f, "r", encoding="utf-8") as fp:
-            case = json.load(fp)
-        for j in case["expert_judgments"]:
+        try:
+            with open(f, "r", encoding="utf-8") as fp:
+                case = json.load(fp)
+        except (json.JSONDecodeError, IOError) as e:
+            print(f"警告: 跳过文件 {os.path.basename(f)}, JSON/IO 错误: {e}")
+            continue
+
+        for j in case.get("expert_judgments", []):
+            if not isinstance(j, dict):
+                continue
             judgments.append({
-                "case_id": case["case_id"],
-                "source": case["source"].get("application_library_path", ""),
-                "factor": j["factor"],
-                "judgment": j["judgment"],
+                "case_id": case.get("case_id", ""),
+                "source": case.get("source", {}).get("application_library_path", ""),
+                "factor": j.get("factor", ""),
+                "judgment": j.get("judgment", ""),
                 "applicability_condition": j.get("applicability_condition", ""),
                 "not_applicable_when": j.get("not_applicable_when", []),
                 "alternative_suggestions": j.get("alternative_suggestions", []),
