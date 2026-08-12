@@ -336,7 +336,7 @@
       {
         "tag": "emw",
         "comsol_interface": "ElectromagneticWavesFrequencyDomain",
-        "domain": "electromagnetic",
+        "domain": "electromagnetics",
         "sub_domain": "microwave",
         "equation_form": "FrequencyDomain",
         "boundary_conditions": [

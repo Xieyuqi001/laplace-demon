@@ -398,7 +398,7 @@
       {
         "tag": "ec",
         "comsol_interface": "ElectricCurrents",
-        "domain": "electromagnetic",
+        "domain": "electromagnetics",
         "sub_domain": "electric_currents",
         "equation_form": "Stationary",
         "boundary_conditions": [

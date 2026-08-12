@@ -320,7 +320,7 @@
       {
         "tag": "es",
         "comsol_interface": "Electrostatics",
-        "domain": "electromagnetic",
+        "domain": "electromagnetics",
         "sub_domain": "electrostatics",
         "equation_form": "Stationary",
         "boundary_conditions": [

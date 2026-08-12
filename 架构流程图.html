@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BC Agent — 架构框架流程图</title>
+<style>
+  :root {
+    --bg: #f5f6fa;
+    --card: #ffffff;
+    --border: #dfe3ee;
+    --primary: #2563eb;
+    --primary-light: #eff6ff;
+    --accent: #0ea5e9;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --text: #1e293b;
+    --muted: #64748b;
+    --arrow: #94a3b8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px;
+    line-height: 1.6;
+  }
+  h1 { font-size: 28px; margin-bottom: 4px; }
+  .subtitle { color: var(--muted); margin-bottom: 24px; }
+  h2 {
+    font-size: 18px;
+    margin: 32px 0 16px;
+    padding-left: 10px;
+    border-left: 4px solid var(--primary);
+  }
+  .legend {
+    display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
+    font-size: 13px; color: var(--muted);
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+  /* ── 流程图容器 ── */
+  .flow {
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+    position: relative;
+  }
+  .node {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 20px;
+    min-width: 260px;
+    max-width: 420px;
+    text-align: center;
+    position: relative;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .node .title { font-weight: 700; font-size: 15px; }
+  .node .desc { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .node .tag {
+    display: inline-block; font-size: 11px; padding: 2px 8px;
+    border-radius: 10px; margin-top: 8px;
+  }
+  .tag.user { background: var(--primary-light); color: var(--primary); }
+  .tag.agent { background: #fdf3e7; color: #c2410c; }
+  .tag.code { background: #ecfdf5; color: var(--success); }
+  .tag.comsol { background: #eef2ff; color: #4f46e5; }
+  .tag.out { background: #fef2f2; color: var(--danger); }
+
+  /* ── 箭头 ── */
+  .arrow {
+    width: 2px; height: 34px; background: var(--arrow);
+    position: relative;
+  }
+  .arrow::after {
+    content: ''; position: absolute; bottom: 0; left: -5px;
+    border: 6px solid transparent; border-bottom: 8px solid var(--arrow);
+    transform: rotate(180deg);
+  }
+  .arrow-label {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    background: var(--bg); padding: 0 6px; font-size: 11px;
+    color: var(--muted); white-space: nowrap; top: 8px;
+  }
+
+  /* ── 分支容器 ── */
+  .branch {
+    display: flex; gap: 24px; justify-content: center;
+    align-items: flex-start; flex-wrap: wrap; margin: 8px 0;
+  }
+  .branch-item { display: flex; flex-direction: column; align-items: center; }
+
+  /* ── 内部机制卡片 ── */
+  .mechanism {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  .mech-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px;
+  }
+  .mech-card h3 { font-size: 14px; margin-bottom: 8px; color: var(--primary); }
+  .mech-card ul { font-size: 12.5px; padding-left: 18px; color: var(--text); }
+  .mech-card li { margin: 4px 0; }
+
+  /* ── 状态表 ── */
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; font-size: 13px; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .badge { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .badge.high { background: #fef2f2; color: var(--danger); }
+  .badge.medium { background: #fffbeb; color: var(--warning); }
+  .badge.low { background: #ecfdf5; color: var(--success); }
+
+  .note {
+    background: var(--primary-light); border: 1px solid var(--primary);
+    border-radius: 8px; padding: 12px 16px; font-size: 13px;
+    margin-top: 16px;
+  }
+  .highlight { background: #fffbeb; border: 1px solid var(--warning); }
+</style>
+</head>
+<body>
+
+<h1>BC Agent 架构框架流程图</h1>
+<div class="subtitle">COMSOL 边界条件智能设置助手 — 用户使用流程 × 内部运行机制</div>
+
+<div class="legend">
+  <span><span class="dot" style="background:var(--primary)"></span> 用户</span>
+  <span><span class="dot" style="background:#c2410c"></span> Agent A（LLM 推理）</span>
+  <span><span class="dot" style="background:var(--success)"></span> 确定性代码</span>
+  <span><span class="dot" style="background:#4f46e5"></span> COMSOL / livelink</span>
+</div>
+
+<!-- ================= 用户使用流程 ================= -->
+<h2>一、用户使用流程（A+B 闭环）</h2>
+<div class="flow">
+
+  <div class="node">
+    <div class="title">① 用户描述物理场景</div>
+    <div class="desc">用自然语言说明：几何 / 材料 / 发热源 / 冷却方式 / 关注点</div>
+    <span class="tag user">用户输入</span>
+  </div>
+  <div class="arrow"></div>
+
+  <div class="node">
+    <div class="title">② Agent A 批量追问</div>
+    <div class="desc">一次性列出缺失因子清单，用户一次回答多项或说「你帮我定」</div>
+    <span class="tag agent">信息收集</span>
+  </div>
+  <div class="arrow"><span class="arrow-label">批量清单</span></div>
+
+  <div class="node">
+    <div class="title">③ 知识库检索 + 反例验证</div>
+    <div class="desc">匹配 17 个案例判断链 → 反例检查 → 量级校验</div>
+    <span class="tag code">自动检索</span>
+  </div>
+  <div class="arrow"></div>
+
+  <div class="branch">
+    <div class="branch-item">
+      <div class="node" style="border-color:var(--warning)">
+        <div class="title">⚠️ 挑战分级门控</div>
+        <div class="desc">accept / prompt / challenge / block 四档确定性判定</div>
+        <span class="tag code">自动验证</span>
+      </div>
+    </div>
+    <div class="branch-item">
+      <div class="node" style="border-color:var(--success)">
+        <div class="title">✅ 通过验证</div>
+        <div class="desc">无严重反例 / 量级合理</div>
+        <span class="tag code">继续</span>
+      </div>
+    </div>
+  </div>
+  <div class="arrow"></div>
+
+  <div class="node">
+    <div class="title">④ 收敛确认</div>
+    <div class="desc">Agent 输出完整 BC 方案，用户显式确认或补充修改</div>
+    <span class="tag agent">用户确认</span>
+  </div>
+  <div class="arrow"><span class="arrow-label">确认</span></div>
+
+  <div class="node">
+    <div class="title">⑤ 输出 BC Schema JSON</div>
+    <div class="desc">符合 bc_schema.json 的结构化方案（每参数标注来源+可信度）</div>
+    <span class="tag out">A 闭环输出</span>
+  </div>
+  <div class="arrow"></div>
+
+  <div class="node">
+    <div class="title">⑥ Command Engine B 翻译</div>
+    <div class="desc">校验必填 → 查表映射 → 生成 livelink Python 脚本</div>
+    <span class="tag code">代码生成</span>
+  </div>
+  <div class="arrow"></div>
+
+  <div class="node" style="border-color:#4f46e5">
+    <div class="title">⑦ COMSOL 建出 .mph</div>
+    <div class="desc">Python 3.9 + mph 执行 → 几何 / 物理场 / BC / 网格 / 求解</div>
+    <span class="tag comsol">B 闭环输出</span>
+  </div>
+
+</div>
+
+<!-- ================= 内部运行机制 ================= -->
+<h2>二、内部运行机制（Agent A 引擎详解）</h2>
+<div class="mechanism">
+
+  <div class="mech-card">
+    <h3>🧠 SessionState 状态机</h3>
+    <ul>
+      <li>阶段流转：eliciting → verifying → converging → output</li>
+      <li>缺失因子集（来自知识库检索）</li>
+      <li>用户已覆盖 / 跳过因子跟踪</li>
+      <li>挑战等级记录</li>
+    </ul>
+  </div>
+
+  <div class="mech-card">
+    <h3>🔍 批量 Eliciting</h3>
+    <ul>
+      <li>进入时自动检索因子判断链</li>
+      <li>与用户已提供信息对比 → 得缺失集</li>
+      <li>一次性注入完整清单，非逐轮追问</li>
+      <li>「你帮我定」→ 从知识库取默认值</li>
+    </ul>
+  </div>
+
+  <div class="mech-card">
+    <h3>⚡ 确定性验证门控</h3>
+    <ul>
+      <li>反例检索（negation_check）自动执行</li>
+      <li>量级校验（validate_magnitude）</li>
+      <li>挑战分级：accept / prompt / challenge / block</li>
+      <li>block 档暂停，等用户修正后重验</li>
+    </ul>
+  </div>
+
+  <div class="mech-card">
+    <h3>📦 Schema 格式化器</h3>
+    <ul>
+      <li>提取 LLM 方案的 JSON 草稿</li>
+      <li>合并 SessionState 数据</li>
+      <li>jsonschema 校验合法性</li>
+      <li>补全缺失字段（source=default）</li>
+    </ul>
+  </div>
+
+  <div class="mech-card">
+    <h3>🔧 Command Engine B</h3>
+    <ul>
+      <li>校验必填参数（缺则退回 Agent A）</li>
+      <li>查表映射 feature_name → COMSOL API</li>
+      <li>生成完整 livelink 脚本</li>
+      <li>对齐真实 COMSOL 特征名</li>
+    </ul>
+  </div>
+
+  <div class="mech-card">
+    <h3>📚 知识库三层</h3>
+    <ul>
+      <li>案例判断层：17 案例专家判断链</li>
+      <li>否定知识层：not_applicable_when 聚合</li>
+      <li>物理公式层：第一性原理兜底（待建）</li>
+    </ul>
+  </div>
+
+</div>
+
+<!-- ================= 关键机制表格 ================= -->
+<h2>三、关键机制一览</h2>
+<table>
+  <thead>
+    <tr><th>机制</th><th>设计原则</th><th>实现方式</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>决策时机在代码</b></td>
+      <td>挑战/验证的「何时触发」由确定性 if/else 决定，不靠 LLM 自觉</td>
+      <td>challenge.py + scaffold 自动验证</td>
+    </tr>
+    <tr>
+      <td><b>表达方式在文档</b></td>
+      <td>LLM 只负责组织挑战语言，不决定是否挑战</td>
+      <td>SYSTEM_PROMPT + STAGE_HINTS</td>
+    </tr>
+    <tr>
+      <td><b>来源透明标注</b></td>
+      <td>每个参数标注 user_specified / agent_inferred / default</td>
+      <td>annotated_parameter 结构</td>
+    </tr>
+    <tr>
+      <td><b>完整可执行</b></td>
+      <td>expression 直接是 COMSOL 表达式，B 引擎可直接 set()</td>
+      <td>"37[degC]" / "10[W/(m^2*K)]"</td>
+    </tr>
+    <tr>
+      <td><b>收敛需确认</b></td>
+      <td>用户显式确认方案才收敛，可补充信息回到收集</td>
+      <td>converging 阶段交互</td>
+    </tr>
+    <tr>
+      <td><b>缺失退回机制</b></td>
+      <td>B 引擎发现必填参数缺失 → 报错退回 Agent A 补全</td>
+      <td>validate_schema_complete</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ================= 当前状态 ================= -->
+<h2>四、当前进度</h2>
+<table>
+  <thead>
+    <tr><th>模块</th><th>状态</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Agent A（对话→方案）</td>
+      <td><span class="badge high">✅ 完成</span></td>
+      <td>批量追问 + 检索 + 挑战门控 + 收敛确认</td>
+    </tr>
+    <tr>
+      <td>BC Schema 格式化器</td>
+      <td><span class="badge high">✅ 完成</span></td>
+      <td>输出符合 bc_schema.json 的合法 JSON</td>
+    </tr>
+    <tr>
+      <td>Command Engine B</td>
+      <td><span class="badge high">✅ 完成</span></td>
+      <td>BC Schema → livelink 脚本，真实 COMSOL 跑通</td>
+    </tr>
+    <tr>
+      <td>知识库</td>
+      <td><span class="badge medium">🟡 可扩展</span></td>
+      <td>17 案例，检索为关键词匹配（可升级向量）</td>
+    </tr>
+    <tr>
+      <td>物理公式层</td>
+      <td><span class="badge low">⬜ 待建</span></td>
+      <td>check_physical_formula 第 4 个工具未实现</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <b>一句话架构：</b>用户说一句话 → Agent A 用「代码定决策 + LLM 组表达」的方式把模糊想法变成完整 BC 方案 → B 引擎把它翻译成 COMSOL 能执行的建模脚本 → 建出可打开的 .mph。确定性（挑战门控、参数校验、Schema 校验）保证可靠，LLM 负责对话的灵活性。
+</div>
+
+</body>
+</html>

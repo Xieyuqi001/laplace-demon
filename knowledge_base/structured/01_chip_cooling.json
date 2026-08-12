@@ -253,6 +253,58 @@
             "parameters": {},
             "rationale": "允许热量对流流出出口"
           }
+        ],
+        "material_assignments": [
+          {
+            "selections": {"names": ["chip_domain"], "labels": ["芯片域"]},
+            "material": {
+              "source": "built_in",
+              "name": "Silicon",
+              "parameters": {
+                "k": {"expression": "130[W/(m*K)]", "source": "default", "confidence": "high"},
+                "rho": {"expression": "2329[kg/m^3]", "source": "default", "confidence": "high"},
+                "Cp": {"expression": "700[J/(kg*K)]", "source": "default", "confidence": "high"}
+              }
+            },
+            "rationale": "芯片材料为单晶硅（COMSOL 内置材料库）"
+          },
+          {
+            "selections": {"names": ["heatsink_domain"], "labels": ["散热器域"]},
+            "material": {
+              "source": "built_in",
+              "name": "Aluminum",
+              "parameters": {
+                "k": {"expression": "160[W/(m*K)]", "source": "default", "confidence": "high"},
+                "rho": {"expression": "2700[kg/m^3]", "source": "default", "confidence": "high"},
+                "Cp": {"expression": "900[J/(kg*K)]", "source": "default", "confidence": "high"}
+              }
+            },
+            "rationale": "散热器材质为铝合金（COMSOL 内置材料库）"
+          },
+          {
+            "selections": {"names": ["air_channel_domain"], "labels": ["空气通道域"]},
+            "material": {
+              "source": "built_in",
+              "name": "Air",
+              "parameters": {
+                "k": {"expression": "0.026[W/(m*K)]", "source": "default", "confidence": "high"},
+                "rho": {"expression": "1.204[kg/m^3]", "source": "default", "confidence": "high"},
+                "Cp": {"expression": "1006[J/(kg*K)]", "source": "default", "confidence": "high"}
+              }
+            },
+            "rationale": "冷却流体为空气（COMSOL 内置材料库）"
+          },
+          {
+            "selections": {"names": ["tim_layer"], "labels": ["导热界面材料层"]},
+            "material": {
+              "source": "custom",
+              "name": "Thermal grease",
+              "parameters": {
+                "k": {"expression": "1.2[W/(m*K)]", "source": "user_specified", "confidence": "medium", "evidence": "导热硅脂典型导热系数 1~3 W/(m*K)"}
+              }
+            },
+            "rationale": "芯片-散热器之间的导热界面材料（TIM），使用自定义导热硅脂"
+          }
         ]
       },
       {
