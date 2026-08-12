@@ -17,9 +17,11 @@ SessionState 集成:
   - 向后兼容: 不传 state 时行为与之前完全一致
 """
 
+import copy
 import json
 from typing import Optional
 
+from . import guidance
 from .challenge import (
     compute_challenge_level,
     CHALLENGE_ACCEPT,
@@ -27,7 +29,13 @@ from .challenge import (
 )
 from .tool_base import Tool
 from .state import SessionState
-from .schema_formatter import build_bc_schema
+from .schema_formatter import (
+    build_bc_schema,
+    extract_llm_draft,
+    merge_draft,
+    finalize,
+    validate_schema,
+)
 
 
 # ── 阶段系统提示模板 ─────────────────────────────────────
@@ -63,6 +71,17 @@ STAGE_HINTS = {
         "你已经输出了完整的 BC Schema。无需进一步操作。"
     ),
 }
+
+# 分层引导模式下的 eliciting 阶段提示 (替代扁平批量清单)
+GUIDANCE_STAGE_HINT = (
+    "[SYSTEM STAGE: ELICITING (分层引导)]\n"
+    "当前阶段: 分层信息收集。系统按固定分层骨架 (整体→几何→物理场→材料→边界条件→求解) "
+    "逐层引导，每层字段清单由知识库匹配案例动态生成 (到参数级)。你需要:\n"
+    " - 按注入的 [LAYER-*] 提示组织提问, 每轮 1-3 个字段\n"
+    " - 用户说'不知道'/'你帮我定'时, 采用提示中的知识库建议值并标注来源+置信度, 不留空洞\n"
+    " - 每层字段全部确认后, 系统会注入 [LAYER-CONFIRM] 提示, 你负责陈列确认值请用户确认\n"
+    " - 全部 6 层确认后自动进入 VERIFYING 阶段"
+)
 
 
 # ── 挑战分级系统提示模板 ────────────────────────────────
@@ -250,10 +269,14 @@ class Scaffold:
 
             # ── 阶段 1: Eliciting — 状态机驱动信息收集 ────
             if state.stage == "eliciting":
-                # 首次进入 eliciting: 用知识库检索结果确定缺失因子集
-                # 并注入单轮批量清单 (一次性列出所有缺失因子, 不逐轮追问)
-                if not state.elicit_initialized:
-                    messages = self._init_eliciting(messages, verbose)
+                if state.guidance_mode:
+                    # 分层引导循环 (确定性编排, 边聊边检索)
+                    messages = self._run_guidance(messages, verbose)
+                else:
+                    # 首次进入 eliciting: 用知识库检索结果确定缺失因子集
+                    # 并注入单轮批量清单 (一次性列出所有缺失因子, 不逐轮追问)
+                    if not state.elicit_initialized:
+                        messages = self._init_eliciting(messages, verbose)
 
             # ── 阶段 2: Verifying — 自动验证 + 挑战门控 ──
             if state.stage == "verifying":
@@ -287,13 +310,16 @@ class Scaffold:
                     print(f"\n{text}")
 
                     if self.dry_run:
-                        user_input = "好的，我明白了"
-                        # 批量模式 dry-run: 若缺失因子未覆盖且尚未尝试过, 补一条能覆盖多个因子的回答。
-                        # 显式给出核心因子值 (触发关键词匹配) + 尾部"其他参数你帮我定吧" (触发 _is_skip_answer,
-                        # 把 KB 返回的其余缺失因子全部标记为跳过), 避免因个别因子未命中关键词而卡在 eliciting。
-                        if state.missing_factors and not state._dry_answered:
-                            user_input = "我提供这些：初始温度37度，血流灌注率5e-4每秒，表面热流10瓦每平米，环境温度25度；其他参数你帮我定吧"
-                            state._dry_answered = True
+                        if state.guidance_mode:
+                            user_input = self._guidance_dry_input(state)
+                        else:
+                            user_input = "好的，我明白了"
+                            # 批量模式 dry-run: 若缺失因子未覆盖且尚未尝试过, 补一条能覆盖多个因子的回答。
+                            # 显式给出核心因子值 (触发关键词匹配) + 尾部"其他参数你帮我定吧" (触发 _is_skip_answer,
+                            # 把 KB 返回的其余缺失因子全部标记为跳过), 避免因个别因子未命中关键词而卡在 eliciting。
+                            if state.missing_factors and not state._dry_answered:
+                                user_input = "我提供这些：初始温度37度，血流灌注率5e-4每秒，表面热流10瓦每平米，环境温度25度；其他参数你帮我定吧"
+                                state._dry_answered = True
                         if verbose:
                             print(f">>> {user_input} (dry-run)")
                     else:
@@ -305,6 +331,11 @@ class Scaffold:
                     messages.append({"role": "user", "content": user_input})
                     # 记录用户回答; update_mentioned 自动按关键词把已覆盖的缺失因子移除
                     state.update_mentioned("_last_input", user_input)
+
+                    if state.guidance_mode:
+                        # 分层引导: 白话→字段 + 保底 + 边聊边检索 + 层确认
+                        self._handle_guidance_user_input(user_input, verbose)
+                        continue
 
                     # 批量模式: 扫描整条回答, 覆盖所有命中关键词的缺失因子
                     # (不再只处理单一 pending_factor, 用户可一次回答多个因子)
@@ -384,8 +415,9 @@ class Scaffold:
                             if verbose:
                                 print(f"\n[OK] 用户已确认方案,输出最终结果")
                             # 把方案文本组装成符合 bc_schema.json 的 JSON (A→B 闭环的桥梁)
+                            # 分层引导: 优先以 plan_draft 为 base (到参数级), LLM 草稿仅作覆盖
                             plan_text = Scaffold._last_substantive(messages)
-                            final_json, schema_warnings = build_bc_schema(plan_text, state)
+                            final_json, schema_warnings = self._build_final_schema(plan_text)
                             state.final_schema = final_json
                             if verbose:
                                 print(f"\n{'='*60}")
@@ -405,7 +437,13 @@ class Scaffold:
                         # 用户补充了信息 → 回到 eliciting 收集
                         if verbose:
                             print(f"  → 用户补充信息,回到 ELICITING 阶段继续收集")
-                        state.reset_elicit()
+                        if state.guidance_mode:
+                            # D1: 分层引导下重开"最相关层"，避免 current_layer=None 的
+                            #     僵尸死锁；并把补充文本立即解析进该层（无需用户再答一遍）。
+                            guidance.resume_guidance(state, user_input, verbose)
+                            self._handle_guidance_user_input(user_input, verbose)
+                        else:
+                            state.reset_elicit()
                         state.draft_shown = False
                         continue
 
@@ -445,6 +483,9 @@ class Scaffold:
         if not state.retrieved_warnings:
             negation_tool = self.tool_map.get("retrieve_negation_knowledge")
             scene = state.mentioned_factors.get("_initial_input", "")
+            # 分层引导: 用汇总方案的字段值拼接检索 query (覆盖比只用初始描述更全)
+            if state.guidance_mode and state.plan_draft is not None:
+                scene = guidance.build_verification_query(state) or scene
             if negation_tool and scene:
                 try:
                     result = negation_tool.run(query=scene, top_k=5)
@@ -536,6 +577,235 @@ class Scaffold:
 
         return messages
 
+    # ── 分层引导 (guidance_mode) ────────────────────────
+
+    def _run_guidance(self, messages: list[dict], verbose: bool = True) -> list[dict]:
+        """分层引导每步编排（在调大脑之前执行）。
+
+        1) begin_session（首轮）：detect_focus → retrieve_cases(全层一次) → build_manual
+           → 注入 [LAYER-N] 提示（overall）
+        2) 当前层 status 机：
+           - gathering  → build_guidance_prompt 注入 [LAYER-ELICIT]（本轮待问字段清单 + 来源）
+           - confirming → 若 layer_confirm_asked 未发，注入 [LAYER-CONFIRM] 提示
+        3) 返回更新后的 messages（大脑据此组织自然语言提问 / 陈列）
+        """
+        state = self.state
+
+        # 首轮: 全层一次检索 → 手册骨架 → 进入 overall 层
+        if not state.manual:
+            guidance.begin_session(state)
+            ctx = guidance.begin_layer(state.manual, "overall")
+            state.layer_contexts[ctx.key] = ctx
+            state.current_layer = ctx.key
+            ctx.ask_queue = guidance.next_question(ctx, guidance.build_accumulated(state))
+            return self._replace_guidance_hint(
+                messages, guidance.build_guidance_prompt(ctx, state, entry=True))
+
+        ctx = state.current_layer_ctx()
+        if ctx is None:
+            # D1 兜底: 全层 done 但 current_layer=None（如 converging 补充后未正确
+            # 重开）→ 用最近一条用户输入重开最相关层, 避免 _run_guidance 空操作僵尸态。
+            if state.manual is not None and state.all_layers_done():
+                supplement = str(state.mentioned_factors.get("_last_input", "") or "")
+                guidance.resume_guidance(state, supplement, verbose)
+                ctx = state.current_layer_ctx()
+                if ctx is None:
+                    return messages
+            else:
+                return messages
+
+        if ctx.status == "confirming":
+            if not state.layer_confirm_asked:
+                state.layer_confirm_asked = True
+                return self._replace_guidance_hint(
+                    messages, guidance.build_confirm_prompt(ctx, state),
+                    marker="[LAYER-CONFIRM]")
+            return messages
+
+        # gathering: 确保 ask_queue 非空
+        if not ctx.ask_queue:
+            ctx.ask_queue = guidance.next_question(ctx, guidance.build_accumulated(state))
+        return self._replace_guidance_hint(
+            messages, guidance.build_guidance_prompt(ctx, state, entry=False))
+
+    def _handle_guidance_user_input(self, user_input: str, verbose: bool = True) -> None:
+        """分层引导用户回答处理（eliciting 文字输出后）。
+
+        - confirming → 用户确认则记层完成并推进下一层；补充则回到 gathering 重新解析
+        - gathering  → 结构化抽取 → 保底 → 边聊边检索 → 全部确认则进入 confirming
+        """
+        state = self.state
+        ctx = state.current_layer_ctx()
+        if ctx is None:
+            return
+
+        if ctx.status == "confirming":
+            if Scaffold._is_confirmation(user_input):
+                report = guidance.confirm_layer(ctx, state)
+                state.layer_done.append(ctx.key)
+                state.add_choice(factor=ctx.key, choice="确认", challenged=False,
+                                 confirmed=True, note="；".join(report.warnings))
+                if verbose:
+                    print(f"  [引导] 第 {ctx.index} 层 {ctx.key} 已确认 "
+                          f"(确认 {len(report.confirmed)}, KB建议 {len(report.kb_suggested)})")
+                # 每层量级验证结果累积进挑战门控
+                state.magnitude_results.extend(guidance.validate_layer_values(state, ctx.key))
+                if state.all_layers_done():
+                    # 全层完成 → 汇总方案 → 进入 verifying（自动验证 + 挑战门控）
+                    state.plan_draft = guidance.assemble_plan(state)
+                    state.current_layer = None
+                    state.reset_guidance_to_verifying()
+                    if verbose:
+                        print("  [引导] 全部 6 层完成, 方案已汇总, 进入 VERIFYING")
+                    return
+                next_key = self._next_layer_key(ctx.key)
+                if next_key:
+                    new_ctx = guidance.begin_layer(state.manual, next_key)
+                    state.layer_contexts[new_ctx.key] = new_ctx
+                    state.current_layer = new_ctx.key
+                    new_ctx.ask_queue = guidance.next_question(
+                        new_ctx, guidance.build_accumulated(state))
+                    if verbose:
+                        print(f"  [引导] 进入下一层: {new_ctx.key}")
+                return
+            # 用户补充/修改 → 回到 gathering，把补充值重新解析进本层
+            if verbose:
+                print("  [引导] 用户补充/修改 → 回到本层继续收集")
+            guidance.reopen_layer(ctx)
+            state.layer_confirm_asked = False
+            fills_n = self._apply_guidance_fills(ctx, user_input, verbose)
+            self._post_guidance_fills(verbose)
+            self._check_gathering_stall(user_input, fills_n, verbose)
+            return
+
+        # gathering: 解析用户白话 → 字段值
+        fills_n = self._apply_guidance_fills(ctx, user_input, verbose)
+        self._post_guidance_fills(verbose)
+        self._check_gathering_stall(user_input, fills_n, verbose)
+
+    def _apply_guidance_fills(self, ctx, user_input: str, verbose: bool) -> int:
+        """结构化抽取用户回答 + 保底（用户不确定 → KB 建议 + 来源标注）。
+
+        返回本次新增 field_values 数量（供 D4 无进展检测用）。
+        """
+        state = self.state
+        before = len(state.field_values)
+        fills = guidance.parse_answer(ctx, user_input)
+        for f in fills:
+            state.field_values[f.key] = f.value
+            src_case = ctx.field_map[f.key].source_case if f.key in ctx.field_map else ""
+            state.field_source[f.key] = {
+                "source_case": src_case,
+                "confidence": ctx.field_map[f.key].confidence if f.key in ctx.field_map else "medium",
+                "source": f.source,
+            }
+            guidance.mark_field_confirmed(ctx, f.key)
+            if verbose:
+                print(f"  [引导] 字段已填: {f.key} = {f.value}")
+        if Scaffold._is_skip_answer(user_input):
+            for key in guidance.pending_fields(ctx):
+                f = ctx.field_map[key]
+                sug = guidance.fallback_suggestion(f)
+                state.field_values[key] = sug["value"]
+                state.field_source[key] = {
+                    "source_case": f.source_case,
+                    "confidence": sug["confidence"],
+                    "evidence": sug["evidence"],
+                    "source": "agent_inferred",
+                }
+                guidance.mark_field_kb_suggested(ctx, key)
+                if verbose:
+                    print(f"  [引导] KB建议: {key} = {sug['value']} ({sug['evidence']})")
+        return len(state.field_values) - before
+
+    def _post_guidance_fills(self, verbose: bool) -> None:
+        """补填已覆盖字段 + 边聊边检索 + 本层全部确认 → 进入 confirming。"""
+        state = self.state
+        state.guidance_round += 1
+        ctx = state.current_layer_ctx()
+        if ctx is not None:
+            # 回溯用户对话中已提过的值，避免"已覆盖但未填"导致卡死
+            n = guidance.resolve_covered_fields(ctx, state)
+            if n and verbose:
+                print(f"  [引导] 从对话回溯补填 {n} 个字段")
+        guidance.refresh_with_retrieval(state, verbose)
+        ctx = state.current_layer_ctx()
+        if ctx is not None:
+            # D4: pending 非空但 ask_queue 为空（已覆盖却回溯不出数值）→ 强制补填推进，
+            #     避免多字段层（physics/boundary）卡死在 gathering。
+            if ctx.pending and not ctx.ask_queue:
+                guidance.force_fill_stalled(ctx, state, verbose)
+        if ctx is not None and guidance.layer_pending_empty(ctx):
+            ctx.status = guidance.LayerStatus.CONFIRMING
+            state.layer_confirm_asked = False
+            if verbose:
+                print(f"  [引导] 第 {ctx.index} 层 {ctx.key} 字段收集完毕, 进入确认")
+
+    def _check_gathering_stall(self, user_input: str, fills_n: int, verbose: bool) -> None:
+        """D4: gathering 无进展检测 — 连续 N 轮未给可解析值且未跳过 → 强制补填推进。
+
+        有推进（新值 / skip 短语）时清零计数；仍停在 gathering 且本轮无产出则累加，
+        达到阈值（2 轮）后 force_fill_stalled 清空 pending → 层进入 confirming。
+        """
+        state = self.state
+        ctx = state.current_layer_ctx()
+        if ctx is None or ctx.status != guidance.LayerStatus.GATHERING or not ctx.pending:
+            state.guidance_no_progress = 0
+            return
+        if fills_n > 0 or Scaffold._is_skip_answer(user_input):
+            state.guidance_no_progress = 0
+            return
+        state.guidance_no_progress += 1
+        if state.guidance_no_progress >= 2:
+            if verbose:
+                print(f"  [引导] 已 {state.guidance_no_progress} 轮无新值 → 强制补填剩余字段")
+            guidance.force_fill_stalled(ctx, state, verbose)
+            state.guidance_no_progress = 0
+            self._post_guidance_fills(verbose)
+
+    def _guidance_dry_input(self, state) -> str:
+        """分层引导 dry-run 回答：gathering 时委托知识库建议值；confirming 时确认。"""
+        ctx = state.current_layer_ctx()
+        if ctx is None or ctx.status == "confirming":
+            return "确认"
+        return "都按知识库参考值；其他参数你帮我定吧"
+
+    def _next_layer_key(self, current: str) -> str | None:
+        keys = guidance.LAYER_KEYS
+        idx = keys.index(current) if current in keys else -1
+        for k in keys[idx + 1:]:
+            if k not in self.state.layer_done:
+                return k
+        return None
+
+    def _replace_guidance_hint(self, messages: list[dict], hint: str,
+                               marker: str = "[LAYER-") -> list[dict]:
+        """替换/追加 [LAYER-*] 引导提示（始终只保留一条，避免 system 膨胀）。"""
+        for i in range(len(messages) - 1, -1, -1):
+            if messages[i].get("role") == "system" and marker in (messages[i].get("content") or ""):
+                messages[i] = {"role": "system", "content": hint}
+                return messages
+        messages.append({"role": "system", "content": hint})
+        return messages
+
+    def _build_final_schema(self, plan_text: str) -> tuple[dict, list[str]]:
+        """converging 输出组装：优先以 plan_draft 为 base，LLM JSON 草稿仅作覆盖。
+
+        plan_draft（assemble_plan 产出，到参数级）缺失时回退到旧 build_bc_schema。
+        """
+        state = self.state
+        if state.plan_draft is None:
+            return build_bc_schema(plan_text, state)
+        warnings: list[str] = []
+        base = copy.deepcopy(state.plan_draft)
+        draft = extract_llm_draft(plan_text)
+        merged = merge_draft(base, draft)
+        final = finalize(merged, warnings)
+        valid, errors = validate_schema(final)
+        if not valid:
+            warnings.append("JSON 校验 (补全后仍): " + "; ".join(errors[:10]))
+        return final, warnings
+
     def _inject_missing_list(self, messages: list[dict]) -> list[dict]:
         """注入/更新缺失因子清单提示 (始终只保留一条 [ELICIT-MISSING] 提示)。
 
@@ -610,7 +880,10 @@ class Scaffold:
 
     def _inject_stage_hint(self, messages: list[dict]) -> None:
         """注入当前阶段的系统提示,如果还没有的话。"""
-        hint = STAGE_HINTS.get(self.state.stage)
+        if self.state.guidance_mode and self.state.stage == "eliciting":
+            hint = GUIDANCE_STAGE_HINT
+        else:
+            hint = STAGE_HINTS.get(self.state.stage)
         if not hint:
             return
         # 检查最近5条消息中是否已有阶段提示 (content 可能为 None, 如工具调用消息)

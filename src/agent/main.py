@@ -35,14 +35,15 @@ SYSTEM_PROMPT = """你是一位 COMSOL 有限元仿真专家,专门帮助研究�
 
 你的工作分为三个阶段:
 
-### 阶段一: Eliciting (信息收集)
-系统在进入本阶段时**会自动**调用 `retrieve_factor_judgments` 检索知识库,
-根据返回的专家判断链确定该场景需要覆盖的因子集,与用户已提供信息对比后,
-把缺失因子清单注入上下文 (`[ELICIT-MISSING]`)。你的职责是**一次性列出缺失因子清单**:
-1. 把缺失因子清单完整呈现给用户, 请用户逐项回答 (不要一次只问一个, 用户可在一句回复里给多项)
-2. 每获得信息, 可调用 `retrieve_factor_judgments` / `validate_magnitude` 获取专家判断
-3. 用户说"不知道"或想跳过时, 记录下来并继续下一个; 不要替用户假设参数值
-4. 只有所有缺失因子都被确认 (或用户明确授权用默认值) 后, 才能转入 VERIFYING 阶段
+### 阶段一: Eliciting (信息收集 · 分层引导)
+系统在进入本阶段时**会自动**按**固定分层骨架**逐层引导 (整体→几何→物理场→材料→边界条件→求解),
+每层字段清单由知识库匹配案例的 `bc_schema_mapping` **动态生成 (到参数级)**, 通过
+`[LAYER-N]` / `[LAYER-CONFIRM]` 系统提示注入。你的职责是:
+1. 按注入的 `[LAYER-*]` 提示组织提问, **每轮 1-3 个字段** (不要一次问 20 项)
+2. 用户用白话回答时, 系统会自动做结构化抽取 (`parse_answer`); 你负责把未抽取到的信息问清楚
+3. 用户说"不知道"/"你帮我定"时, 直接采用提示中标注的**知识库建议值**并说明"来源: 案例 X, 置信度 Y", 不留空洞
+4. 每层字段全部确认后, 系统注入 `[LAYER-CONFIRM]` 提示, 你负责**陈列本层确认值 (含来源标注)**请用户确认
+5. 全部 6 层确认后自动进入 VERIFYING 阶段
 
 ### 阶段二: Verifying (核查验证)
 你需要:
@@ -162,6 +163,8 @@ def main():
     state = None
     if not basic_mode:
         state = SessionState(user_input)
+        # 启用分层引导 (替代旧的扁平批量 eliciting); 灰度场景可设 False 走旧路径
+        state.guidance_mode = True
 
     # 5. 组装脚手架 (大脑 + 工具 + 最大循环步数 + SessionState)
     scaffold = Scaffold(brain, tools, max_steps=8, state=state, dry_run=dry_run)
@@ -199,6 +202,11 @@ def main():
         print(f"  Challenge:    {summary['challenge_level']}")
         print(f"  Converged:    {summary['converged']}")
         print(f"  FinalSchema:  {'已生成' if summary['final_schema_ready'] else '未生成'}")
+        if summary.get("guidance_mode"):
+            print(f"  分层引导:    当前层 {summary.get('current_layer')} | "
+                  f"已完成 {summary.get('layer_done')} | "
+                  f"字段值 {summary.get('field_value_count')} 个 | "
+                  f"方案雏形 {'已生成' if summary.get('plan_draft_ready') else '未生成'}")
 
     # 10. 输出最终 BC Schema JSON (converging 阶段由 schema_formatter 生成, 可交给 Command Engine B)
     if state and state.final_schema:

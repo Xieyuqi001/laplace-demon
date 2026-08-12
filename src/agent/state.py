@@ -102,6 +102,22 @@ class SessionState:
         # 用户明确表示不知道/跳过的因子
         self.skipped_factors: set[str] = set()
 
+        # ── 分层引导状态 (guidance_mode=True 时启用) ───────
+        # 全部有默认值，向后兼容：不启用引导时行为不变（走旧 flat eliciting）
+        self.guidance_mode: bool = False            # 分层引导是否启用
+        self.guidance_round: int = 0                # 对话轮次（边聊边检索的节拍器）
+        self.manual: dict | None = None             # ModelingManual（全层一次检索骨架）
+        self.focus_profile: dict | None = None      # FocusProfile（关注点识别）
+        self.current_layer: str | None = None       # 当前层 key
+        self.layer_done: list[str] = []             # 已完成层（顺序审计）
+        self.layer_contexts: dict = {}              # 各层上下文 key -> LayerContext
+        self.field_values: dict = {}                # field.key -> 已确认值（全局累积）
+        self.field_source: dict = {}                # field.key -> {source_case, confidence, evidence}
+        self.retrieved_cases: list = []             # 匹配案例缓存（避免重复 IO）
+        self.plan_draft: dict | None = None         # assemble_plan 产出的方案雏形
+        self.layer_confirm_asked: bool = False      # 当前层确认是否已陈列
+        self.guidance_no_progress: int = 0          # gathering 连续无推进轮数（D4 卡死逃生计数）
+
         # 记录初始输入
         if user_input:
             self.mentioned_factors["_initial_input"] = user_input
@@ -237,6 +253,42 @@ class SessionState:
         self.elicit_initialized = False
         self.pending_factor = None
 
+    # ── 分层引导 ────────────────────────────────────────
+
+    def advance_layer(self) -> bool:
+        """当前层 done 后推进到下一层；全部 6 层 done → 返回 True（可进入 verifying）。"""
+        # 延迟导入避免循环依赖（guidance 不 import state）
+        from .guidance import LAYER_KEYS
+        keys = LAYER_KEYS
+        if self.current_layer in keys:
+            idx = keys.index(self.current_layer)
+            for k in keys[idx + 1:]:
+                if k not in self.layer_done:
+                    self.current_layer = k
+                    return False
+        self.current_layer = None
+        return True
+
+    def current_layer_ctx(self):
+        """返回当前层上下文（无当前层时返回 None）。"""
+        if not self.current_layer:
+            return None
+        return self.layer_contexts.get(self.current_layer)
+
+    def all_layers_done(self) -> bool:
+        """layer_done 覆盖全部 LAYERS key（overall+geometry+physics+material+boundary+solver）。"""
+        from .guidance import LAYER_KEYS
+        return all(k in self.layer_done for k in LAYER_KEYS)
+
+    def reset_guidance_to_verifying(self) -> None:
+        """全层完成 → 从引导直接进入 verifying（重新走反例检索 + 挑战门控）。"""
+        self.stage = "verifying"
+        self.auto_verified = False
+        self.challenge_level = None
+        self.revalidation_pending = False
+        self.retrieved_warnings = []
+        self.magnitude_results = []
+
     # ── 工具 ────────────────────────────────────────────
 
     def summary(self) -> dict:
@@ -260,4 +312,11 @@ class SessionState:
             "pending_factor": self.pending_factor,
             # 最终 BC Schema JSON 是否已生成 (converging 完成后)
             "final_schema_ready": self.final_schema is not None,
+            # 分层引导状态
+            "guidance_mode": self.guidance_mode,
+            "current_layer": self.current_layer,
+            "layer_done": list(self.layer_done),
+            "field_value_count": len(self.field_values),
+            "plan_draft_ready": self.plan_draft is not None,
+            "guidance_no_progress": self.guidance_no_progress,
         }
