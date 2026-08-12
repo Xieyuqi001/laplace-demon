@@ -148,11 +148,47 @@
   <div class="arrow"></div>
 
   <div class="node">
-    <div class="title">② Agent A 批量追问</div>
-    <div class="desc">一次性列出缺失因子清单，用户一次回答多项或说「你帮我定」</div>
-    <span class="tag agent">信息收集</span>
+    <div class="title">② Agent A 分层引导</div>
+    <div class="desc">整体理解 → 几何 → 物理场 → 材料 → 边界条件 → 求解，每层检索+字段清单+对话引导+确认</div>
+    <span class="tag agent">分层引导</span>
   </div>
-  <div class="arrow"><span class="arrow-label">批量清单</span></div>
+  <div class="arrow"><span class="arrow-label">逐层确认</span></div>
+
+  <!-- 分层骨架展开 -->
+  <div class="branch" style="max-width:920px">
+    <div class="branch-item">
+      <div class="node" style="min-width:120px;padding:10px 12px;border-color:var(--primary)">
+        <div class="title" style="font-size:13px">整体模型理解</div>
+        <div class="desc" style="font-size:11px">物理域·器件·关注点</div>
+      </div>
+      <div class="arrow" style="height:20px"></div>
+      <div class="node" style="min-width:120px;padding:10px 12px;border-color:var(--accent)">
+        <div class="title" style="font-size:13px">几何</div>
+        <div class="desc" style="font-size:11px">形状·尺寸·装配</div>
+      </div>
+      <div class="arrow" style="height:20px"></div>
+      <div class="node" style="min-width:120px;padding:10px 12px;border-color:var(--success)">
+        <div class="title" style="font-size:13px">物理场</div>
+        <div class="desc" style="font-size:11px">接口·是否耦合</div>
+      </div>
+      <div class="arrow" style="height:20px"></div>
+      <div class="node" style="min-width:120px;padding:10px 12px;border-color:var(--warning)">
+        <div class="title" style="font-size:13px">材料</div>
+        <div class="desc" style="font-size:11px">域·来源·参数</div>
+      </div>
+      <div class="arrow" style="height:20px"></div>
+      <div class="node" style="min-width:120px;padding:10px 12px;border-color:var(--danger)">
+        <div class="title" style="font-size:13px">边界条件</div>
+        <div class="desc" style="font-size:11px">BC·边界·参数值</div>
+      </div>
+      <div class="arrow" style="height:20px"></div>
+      <div class="node" style="min-width:120px;padding:10px 12px;border-color:#4f46e5">
+        <div class="title" style="font-size:13px">求解</div>
+        <div class="desc" style="font-size:11px">稳态·瞬态·关注</div>
+      </div>
+    </div>
+  </div>
+  <div class="arrow"><span class="arrow-label">每层：检索→清单→对话→确认</span></div>
 
   <div class="node">
     <div class="title">③ 知识库检索 + 反例验证</div>
@@ -223,12 +259,13 @@
   </div>
 
   <div class="mech-card">
-    <h3>🔍 批量 Eliciting</h3>
+    <h3>🔍 分层引导循环</h3>
     <ul>
-      <li>进入时自动检索因子判断链</li>
-      <li>与用户已提供信息对比 → 得缺失集</li>
-      <li>一次性注入完整清单，非逐轮追问</li>
-      <li>「你帮我定」→ 从知识库取默认值</li>
+      <li>固定 6 层骨架 + 整体（COMSOL 设置顺序）</li>
+      <li>每层检索知识库 → 字段清单（到参数级）</li>
+      <li>对话引导 + 每层确认，边聊边检索</li>
+      <li>关注点识别 → 锚定稳态/瞬态</li>
+      <li>「你帮我定」→ 知识库建议 + 标注来源</li>
     </ul>
   </div>
 
@@ -323,7 +360,7 @@
     <tr>
       <td>Agent A（对话→方案）</td>
       <td><span class="badge high">✅ 完成</span></td>
-      <td>批量追问 + 检索 + 挑战门控 + 收敛确认</td>
+      <td>分层引导（6层）+ 检索 + 挑战门控 + 收敛确认</td>
     </tr>
     <tr>
       <td>BC Schema 格式化器</td>
