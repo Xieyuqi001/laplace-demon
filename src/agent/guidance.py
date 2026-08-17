@@ -13,6 +13,14 @@
   - 保底：用户"不知道/你定" → 知识库建议 + 来源标注（`fallback_suggestion`）
   - 汇总：`assemble_plan` 产出到参数级的建模方案（BC Schema 雏形，供 B 引擎）
 
+入口场景理解（缝隙 → LLM 推断物理方向，而非填字段）：
+  - 规则解析为空、字段抽取也填不上（如"加了散热器还是烫"）→
+    `llm_scene_understanding` 推断物理方向：physical_clues（该是什么问题）/
+    suggested_questions（该追问什么）/ case_direction（该查什么案例）。
+  - 与 `llm_extract_fill` 分工：能填字段就填（extract），填不了就理解方向（scene）。
+  - 方向词经 `retrieve_cases_by_direction` 补充检索；线索/追问由 scaffold 消费
+    （记录 state、生成追问、刷新案例）。
+
 纯逻辑模块，不 import scaffold / state（只鸭子类型访问 state 属性），避免循环依赖。
 """
 
@@ -140,6 +148,9 @@ class LayerContext:
     ask_queue: list = field(default_factory=list)
     title: str = ""
     goal: str = ""
+    # 该层"建议方案"是否已呈现给用户（begin_layer 新建时重置为 False）。
+    # _run_guidance 首次走 gathering 用 entry=True（呈现建议方案），之后用 entry=False。
+    proposal_shown: bool = False
 
     def __post_init__(self):
         self.field_map: dict = {f.key: f for f in self.fields}
@@ -159,6 +170,30 @@ class FieldFill:
     value: str
     unit: str = ""
     source: str = "user_specified"
+
+
+@dataclass
+class FillResult:
+    """结构化抽取/归位的结果（parse_answer / llm_extract_fill 的返回结构）。
+
+    fills:          抽到的字段填充（list[FieldFill]；llm_extract_fill 里为
+                    list[dict{field_key, value}]）
+    layer_hint:      用户回答主要属于哪一层（None=当前层）
+    intent:          answer | confirm | modify | unsure
+    confirm_fields:  用户在确认哪些字段（field key）
+    physical_clues / suggested_questions / case_direction:
+                    入口场景理解（缝隙时 LLM 推断物理方向）：字段抽不上时给
+                    物理解释、该追问什么、该补充检索什么方向词（默认空 list）。
+    """
+    fills: list = field(default_factory=list)
+    layer_hint: str | None = None
+    intent: str = "answer"
+    confirm_fields: list = field(default_factory=list)
+    # 入口场景理解（缝隙时 LLM 推断物理方向，替代/补充字段抽取）：
+    # 规则解析空且字段抽取也填不上时，LLM 给出物理方向而非字段值。
+    physical_clues: list = field(default_factory=list)          # ["可能是接触热阻问题", ...]
+    suggested_questions: list = field(default_factory=list)     # 该追问什么（引导转向）
+    case_direction: list = field(default_factory=list)          # 该查什么案例（补充检索方向词）
 
 
 @dataclass
@@ -1022,7 +1057,9 @@ def _extract_value_from_accumulated(f: GuidanceField, accumulated: dict) -> str 
         return None
     if f.kind in (FieldKind.VALUE, FieldKind.MATERIAL_PARAM):
         pname = _field_param_name(f.key)
-        kws = list(_PARAM_KEYWORDS.get(pname, (pname,)))
+        kws = list(_PARAM_KEYWORDS.get(pname, ()))
+        if _safe_param_keyword(pname):
+            kws.append(pname)
         for kw in sorted(kws, key=len, reverse=True):
             if not kw:
                 continue
@@ -1261,7 +1298,7 @@ _PARAM_KEYWORDS: dict[str, tuple[str, ...]] = {
     "Tustr": ("入口温度", "流入温度"),
     "U0": ("入口速度", "入口流速", "平均速度", "风速"),
     "U0in": ("入口速度", "入口流速", "风速"),
-    "Uav": ("平均速度", "平均流速", "充分发展"),
+    "Uav": ("平均速度", "平均流速", "充分发展", "风速"),
     "Umax": ("最大速度",),
     "LaminarInflowOption": ("平均速度", "最大速度"),
     "mfr": ("质量流量", "流量"),
@@ -1322,6 +1359,15 @@ def _field_param_name(key: str) -> str:
     return key.rsplit(".", 1)[-1]
 
 
+def _safe_param_keyword(pname: str) -> bool:
+    """单字母参数名（h/k/E/F 等）不宜作为原文关键词匹配。
+
+    会误命中（h∈'GHz'、k∈'K'、E∈'e'、F∈'f'），把无关数值填进字段；
+    规则优先后此类伪命中必须排除，只保留长度>=2 的参数名（P0/U0/ds 等）。
+    """
+    return len(pname) >= 2
+
+
 def _feature_from_key(key: str) -> str | None:
     parts = key.split(".")
     for i, p in enumerate(parts):
@@ -1350,7 +1396,9 @@ def _covered_by_accumulated(f: GuidanceField, accumulated: dict) -> bool:
                 return True
     elif f.kind in (FieldKind.VALUE, FieldKind.MATERIAL_PARAM):
         pname = _field_param_name(f.key)
-        kws = list(_PARAM_KEYWORDS.get(pname, (pname,)))
+        kws = list(_PARAM_KEYWORDS.get(pname, ()))
+        if _safe_param_keyword(pname):
+            kws.append(pname)
         for v in accumulated.values():
             if not v:
                 continue
@@ -1388,6 +1436,27 @@ def next_question(ctx: LayerContext, accumulated: dict) -> list[str]:
         if len(q) >= 3:
             break
     return q
+
+
+def missing_required_fields(ctx: LayerContext) -> list[str]:
+    """每层只追问"必填但没建议值"的字段（查缺失字段，有建议值的不追问）。
+
+    建议方案已覆盖的字段（required 且有 case/知识库建议值）随方案展示、由用户
+    确认或微调，代码不再追问；只有"必填但无建议值"的字段是代码的追问对象。
+
+    返回按 mode/selection 优先排序的 field.key 列表（空 = 本层没有缺失必填）。
+    """
+    if not ctx.pending:
+        return []
+    ordered = sorted(ctx.pending, key=lambda k: _ask_sort_key(ctx.field_map[k]))
+    missing: list[str] = []
+    for key in ordered:
+        f = ctx.field_map.get(key)
+        if f is None or f.status != FieldStatus.PENDING:
+            continue
+        if f.required and not (f.suggested_value or "").strip():
+            missing.append(key)
+    return missing
 
 
 # ── 结构化抽取 (parse_answer) ────────────────────────────
@@ -1449,8 +1518,9 @@ def _fill_value(ctx: LayerContext, key: str, text: str, matches: list[tuple[str,
     if f is None or not matches:
         return None
     pname = _field_param_name(key)
-    kws = list(_PARAM_KEYWORDS.get(pname, (pname,)))
-    kws.append(pname)
+    kws = list(_PARAM_KEYWORDS.get(pname, ()))
+    if _safe_param_keyword(pname):
+        kws.append(pname)
     hit = max((kw for kw in kws if kw and kw.lower() in text.lower()), key=len, default=None)
     if hit is None:
         return None
@@ -1458,15 +1528,108 @@ def _fill_value(ctx: LayerContext, key: str, text: str, matches: list[tuple[str,
     return FieldFill(key=key, value=_make_expr(num, unit), unit=unit, source="user_specified")
 
 
-def parse_answer(ctx: LayerContext, user_text: str) -> list[FieldFill]:
-    """结构化抽取：把用户白话填到字段（确定性优先，无法抽取→空，交给大脑追问）。
+def _rules_leave_gap(text: str, fills: list[FieldFill], ctx: LayerContext) -> bool:
+    """判定规则命中是否留下"缝隙"（命中但置信低，需 LLM 兜底理解）。
 
+    缝隙标准（返回 True → 触发 LLM）：
+      - 文本含数值，但规则结果没填上任何 value/material_param 字段
+        （用户给了数值，规则却只命中 mode/selection 或没把数值归位 → 低置信）。
+    规则结果为空不在本函数判定（调用方在 fills 为空时已直接进 LLM 路径）。
+    只有 mode/selection 命中（文本无数值）不算缝隙：那是对建议值的普通确认。
+    """
+    if not _extract_numbers(text):
+        return False
+    for f in fills:
+        ff = ctx.field_map.get(f.key)
+        if ff is not None and ff.kind in (FieldKind.VALUE, FieldKind.MATERIAL_PARAM):
+            return False
+    return True
+
+
+def parse_answer(ctx: LayerContext, user_text: str, brain=None,
+                 layer_fields=None, case_matches=None) -> FillResult:
+    """结构化抽取：规则优先，缝隙才 LLM（阶段 1a 触发策略改造）。
+
+    返回 FillResult（含 fills / layer_hint / intent / confirm_fields）。
+    确定性规则是主力，LLM 只在规则解析失败/置信低时介入：
+      1) 规则先解析（_parse_answer_deterministic + _intent_from_text）。
+      2) 用户"你帮我定"/含糊（intent=unsure）→ 不调 LLM，由案例兜底
+         （fallback_suggestion / _adopt_pending_suggestions）处理；但规则已抽到的
+         具体值保留（"你定吧，功率按5W"的 5W 不能丢），其余字段再按案例建议兜底。
+      3) 纯确认（intent=confirm 且规则无填充）→ 不调 LLM，确认由确认逻辑处理。
+      4) 规则命中且明确（无缝隙）→ 直接用规则结果，不调 LLM。
+      5) 缝隙（规则 fills 为空 / 命中但置信低）→ 才调 LLM 兜底理解
+         （llm_extract_fill）；LLM 失败/不可用/无可用结果 → 退回规则结果。
+    - layer_fields / case_matches 供 LLM 上下文使用（默认取 ctx.fields / 空）。
     扫描本层全部字段（含已确认字段）：gathering 填 pending，层确认后用户补充/修改
     数值时也能命中并覆盖已确认字段（D1 收敛后修改依赖此行为）。
     """
     text = (user_text or "").strip()
     if not text:
-        return []
+        return FillResult(fills=[], intent="unsure")
+
+    intent = _intent_from_text(text)
+    fills = _parse_answer_deterministic(ctx, text)
+
+    # 1) "你帮我定"/含糊 → 不调 LLM，案例兜底（下游 fallback_suggestion / _adopt_pending_suggestions）。
+    #    但规则已解析出的具体值要保留（如"你定吧，功率按5W"里的 5W 不能丢，否则用户给的值被
+    #    案例建议覆盖），其余字段仍由下游按案例建议兜底补填。
+    if intent == "unsure":
+        return FillResult(fills=fills, intent="unsure")
+
+    # 2) 纯确认（规则无填充）→ 不调 LLM，确认由 _is_confirmation / confirm_layer 处理
+    if intent == "confirm" and not fills:
+        return FillResult(fills=[], intent="confirm")
+
+    # 3) 规则命中且明确（无缝隙）→ 直接用规则结果，不调 LLM
+    if fills and not _rules_leave_gap(text, fills, ctx):
+        return FillResult(fills=fills, layer_hint=None, intent=intent)
+
+    # 4) 缝隙（规则解析空 / 命中但置信低）→ 才调 LLM 兜底理解。
+    #    入口场景理解的分工：先试字段抽取（能填字段就填 llm_extract_fill）；
+    #    抽不到具体字段值（用户给的是物理症状，如"加了散热器还是烫"）→ 场景理解
+    #    （llm_scene_understanding 推断物理方向：该查什么案例 case_direction /
+    #    该追问什么 suggested_questions），结果经 FillResult 透出给 scaffold 处理。
+    if brain is not None:
+        try:
+            raw = llm_extract_fill(ctx, text, layer_fields, case_matches, brain)
+            if _llm_extraction_usable(raw):
+                llm_fills = [
+                    FieldFill(key=it["field_key"], value=it["value"], source="llm_extract")
+                    for it in raw["fills"]
+                ]
+                # LLM 只给层提示/意图而没抽到具体值（fills 为空）时，合并规则结果，
+                # 避免用户已给出的具体数值落空；layer_hint/intent/confirm_fields 仍
+                # 以 LLM 结果为准。
+                if not llm_fills:
+                    llm_fills = list(fills)
+                if llm_fills:
+                    return FillResult(fills=llm_fills, layer_hint=raw["layer_hint"],
+                                      intent=raw["intent"], confirm_fields=raw["confirm_fields"])
+        except Exception:
+            pass  # LLM 异常 → 退回规则结果
+        # 字段抽不上 → 场景理解（推断物理方向，供 scaffold 补充检索/追问/记录）
+        try:
+            scene = llm_scene_understanding(ctx, text, case_matches, brain)
+            if _scene_understanding_usable(scene):
+                return FillResult(
+                    fills=fills, layer_hint=None, intent=intent,
+                    physical_clues=scene["physical_clues"],
+                    suggested_questions=scene["suggested_questions"],
+                    case_direction=scene["case_direction"],
+                )
+        except Exception:
+            pass  # 场景理解异常 → 退回规则结果
+
+    # 5) LLM 不可用 / 失败 / 无可用结果 → 退回规则结果（可能为空）
+    return FillResult(fills=fills, layer_hint=None, intent=intent)
+
+
+def _parse_answer_deterministic(ctx: LayerContext, text: str) -> list[FieldFill]:
+    """确定性关键词抽取（规则优先的主力解析器）。
+
+    规则返回空 / 置信低（_rules_leave_gap）时，parse_answer 才转调 LLM 兜底。
+    """
     fills: list[FieldFill] = []
     keys = [k for k in ctx.field_map if k in ctx.field_map]
 
@@ -1487,8 +1650,9 @@ def parse_answer(ctx: LayerContext, user_text: str) -> list[FieldFill]:
             if f.kind not in (FieldKind.VALUE, FieldKind.MATERIAL_PARAM):
                 continue
             pname = _field_param_name(key)
-            kws = list(_PARAM_KEYWORDS.get(pname, (pname,)))
-            kws.append(pname)
+            kws = list(_PARAM_KEYWORDS.get(pname, ()))
+            if _safe_param_keyword(pname):
+                kws.append(pname)
             hit = max((kw for kw in kws if kw and kw.lower() in text.lower()), key=len, default=None)
             if hit:
                 cands.append((len(hit), key))
@@ -1502,6 +1666,279 @@ def parse_answer(ctx: LayerContext, user_text: str) -> list[FieldFill]:
                 unused.pop(0)
                 fills.append(fill)
     return fills
+
+
+# ── LLM 抽取 / 归位 (阶段 1a) ─────────────────────────────
+
+_LLM_INTENTS = ("answer", "confirm", "modify", "unsure")
+
+
+def _parse_llm_json(content) -> dict | None:
+    """容错解析 LLM 返回的 JSON：直接解析 → ```json 代码块 → 首 { 到末 } 跨度。
+
+    全部失败返回 None（调用方走确定性兜底）。
+    """
+    if not content or not str(content).strip():
+        return None
+    raw = str(content).strip()
+    try:
+        obj = json.loads(raw)
+        if isinstance(obj, dict):
+            return obj
+    except (json.JSONDecodeError, ValueError):
+        pass
+    m = re.search(r"```(?:json)?\s*([\s\S]*?)```", raw)
+    if m:
+        try:
+            obj = json.loads(m.group(1).strip())
+            if isinstance(obj, dict):
+                return obj
+        except (json.JSONDecodeError, ValueError):
+            pass
+    m = re.search(r"\{[\s\S]*\}", raw)
+    if m:
+        try:
+            obj = json.loads(m.group(0))
+            if isinstance(obj, dict):
+                return obj
+        except (json.JSONDecodeError, ValueError):
+            pass
+    return None
+
+
+def _empty_fill_result() -> dict:
+    """LLM 失败时的空结构（intent=unsure → 调用方判定不可用 → 确定性兜底）。"""
+    return {"fills": [], "layer_hint": None, "intent": "unsure", "confirm_fields": []}
+
+
+def _resolve_fill_key(ctx: LayerContext, field_key: str, layer_fields) -> str | None:
+    """把 LLM 给出的 field_key 归位到真实字段 key。
+
+    优先级：本层已知字段 → 同层前缀透传（LLM 可补充当前层未知参数）→
+    按参数名/中文标签模糊匹配已知字段。无法归位返回 None。
+    """
+    key = str(field_key or "").strip()
+    if not key:
+        return None
+    if key in ctx.field_map:
+        return key
+    if key.split(".")[0] == ctx.key:
+        return key
+    pname = key.rsplit(".", 1)[-1].lower()
+    for f in (layer_fields or ctx.fields):
+        label = str(f.label or "").lower()
+        if f.key.rsplit(".", 1)[-1].lower() == pname or label == key.lower() or label == pname:
+            return f.key
+    return None
+
+
+def _normalize_fill_result(obj, ctx: LayerContext, layer_fields) -> dict:
+    """把 LLM 解析出的 JSON 归一化为标准返回结构，字段 key 归位/过滤。"""
+    out = {"fills": [], "layer_hint": None, "intent": "answer", "confirm_fields": []}
+    if not isinstance(obj, dict):
+        return out
+    hint = obj.get("layer_hint")
+    out["layer_hint"] = str(hint).strip() if hint else None
+    intent = str(obj.get("intent") or "").strip()
+    out["intent"] = intent if intent in _LLM_INTENTS else "answer"
+    cf = obj.get("confirm_fields")
+    out["confirm_fields"] = [str(k) for k in cf] if isinstance(cf, list) else []
+    for it in obj.get("fills") or []:
+        if not isinstance(it, dict):
+            continue
+        fk = it.get("field_key") or it.get("key")
+        val = it.get("value")
+        if fk is None or val is None:
+            continue
+        resolved = _resolve_fill_key(ctx, fk, layer_fields)
+        if resolved is None:
+            continue
+        out["fills"].append({"field_key": resolved, "value": str(val)})
+    return out
+
+
+def _build_extract_prompt(ctx: LayerContext, layer_fields, case_matches) -> str:
+    """构造 LLM 抽取的系统提示词：任务 + JSON 契约 + 当前层字段清单 + 匹配案例。"""
+    L = [
+        "[SYSTEM] 你是 COMSOL 建模引导助手的信息抽取模块。",
+        "从用户的一句话回答中抽取结构化信息。只输出一个 JSON 对象，不要任何其他文字、解释或代码块标记。",
+        "JSON 格式：",
+        '{"fills": [{"field_key": "...", "value": "..."}], "layer_hint": "..." 或 null, '
+        '"intent": "answer"|"confirm"|"modify"|"unsure", "confirm_fields": ["..."]}',
+        "字段说明：",
+        "  - fills: 用户回答中明确给出的字段值。field_key 优先用下方字段清单里的 key；",
+        "    用户说口语时（如'10mm见方'=边长、'1m/s'=风速）你负责归位到最合适的字段；",
+        '    若清单里没有合适字段但确实是当前层信息，可用 "<层key>.<参数名>" 形式补充。',
+        '    value 带单位（如 "10mm"、"1m/s"、"3[W]"）。',
+        "  - layer_hint: 用户回答主要属于哪一层：overall/geometry/physics/material/boundary/solver；无法判断给 null。",
+        "  - intent: answer=提供新信息; confirm=确认; modify=修改已有值; unsure=不知道/不确定。",
+        "  - confirm_fields: 用户在明确确认哪些字段（用 field key）。",
+        f"当前层: {ctx.key} ({ctx.title})。",
+        "当前层字段清单（key | 中文名 | 建议值 | 单位）：",
+    ]
+    for f in (layer_fields or ctx.fields):
+        L.append(f"  - {f.key} | {f.label} | 建议: {f.suggested_value or '—'} | 单位: {f.unit or '—'}")
+    if case_matches:
+        L.append("匹配案例（参考上下文，不要照抄其建议值）：")
+        for c in list(case_matches)[:3]:
+            cid = c.case_id if hasattr(c, "case_id") else c.get("case_id", "?")
+            L.append(f"  - {cid}")
+    return "\n".join(L)
+
+
+def llm_extract_fill(ctx: LayerContext, user_text: str, layer_fields,
+                     case_matches, brain) -> dict:
+    """调用 LLM 抽取/归位用户回答，返回结构化 dict（阶段 1a）。
+
+    返回: {"fills": [{"field_key", "value"}], "layer_hint", "intent", "confirm_fields"}
+    brain 由外部（scaffold）注入，便于测试用 mock。
+    容错：LLM 返回坏 JSON / 抛异常 → 返回空结构（intent=unsure），调用方据此
+    走确定性兜底，不崩溃。
+    """
+    fields = layer_fields if layer_fields is not None else ctx.fields
+    prompt = _build_extract_prompt(ctx, fields, case_matches)
+    messages = [
+        {"role": "system", "content": prompt},
+        {"role": "user", "content": user_text},
+    ]
+    try:
+        resp = brain.chat(messages)
+        content = (resp or {}).get("content")
+    except Exception:
+        content = None
+    obj = _parse_llm_json(content)
+    if obj is None:
+        return _empty_fill_result()
+    return _normalize_fill_result(obj, ctx, fields)
+
+
+def _llm_extraction_usable(raw) -> bool:
+    """LLM 结果是否可用：有 fills / layer_hint / 明确意图（confirm|modify）。"""
+    if not isinstance(raw, dict):
+        return False
+    if raw.get("fills") or raw.get("layer_hint"):
+        return True
+    return raw.get("intent") in ("confirm", "modify")
+
+
+# ── 入口场景理解 (缝隙 → LLM 推断物理方向) ──────────────
+
+def _build_scene_prompt(ctx, case_matches) -> str:
+    """构造场景理解的系统提示词：让 LLM 推断物理方向而非填字段。"""
+    L = [
+        "[SYSTEM] 你是 COMSOL 建模引导助手的场景理解模块。",
+        "用户说的是一句物理症状描述（如'加了散热器还是烫'），规则解析不出任何字段值。",
+        "不要试图填字段，而是推断背后的物理方向，输出 JSON：",
+        '{"physical_clues": ["...", "..."], "suggested_questions": ["...", "..."], '
+        '"case_direction": ["...", "..."]}',
+        "字段说明：",
+        "  - physical_clues: 1-3 条最可能的物理原因推断（中文，如'可能是接触热阻问题'）。",
+        "  - suggested_questions: 1-3 个最该追问用户的澄清问题（中文，如'芯片和散热器之间用了导热硅脂吗？'）。",
+        "  - case_direction: 1-3 个值得补充检索的英文方向词（如 thermal_contact / heat_sink_conjugate），"
+        "用于引导案例库检索，必须在知识库可检索文本中出现过（如 thermal_contact、contact_resistance、"
+        "heat_sink、conjugate、microchannel、forced_convection、natural_convection、joule_heating、"
+        "bioheat、thermal_stress、electrostatic、magnetostatic 等）。",
+        "只输出一个 JSON 对象，不要任何其他文字、解释或代码块标记。",
+        f"当前层: {ctx.key} ({ctx.title})。",
+    ]
+    if case_matches:
+        L.append("当前匹配案例（参考上下文，不要照抄）：")
+        for c in list(case_matches)[:3]:
+            cid = c.case_id if hasattr(c, "case_id") else c.get("case_id", "?")
+            L.append(f"  - {cid}")
+    return "\n".join(L)
+
+
+def _normalize_scene_result(obj) -> dict:
+    """把 LLM 场景理解 JSON 归一化为标准结构（全空 = 不可用）。"""
+    out = {"physical_clues": [], "suggested_questions": [], "case_direction": []}
+    if not isinstance(obj, dict):
+        return out
+    for key in ("physical_clues", "suggested_questions", "case_direction"):
+        vals = obj.get(key)
+        if not isinstance(vals, list):
+            continue
+        cleaned = []
+        for v in vals:
+            s = str(v).strip()
+            if s and s not in cleaned:
+                cleaned.append(s)
+        out[key] = cleaned[:3]
+    return out
+
+
+def _scene_understanding_usable(scene: dict) -> bool:
+    """场景理解结果是否可用：至少有一条线索/追问/方向词。"""
+    if not isinstance(scene, dict):
+        return False
+    return bool(scene.get("physical_clues") or scene.get("suggested_questions")
+                or scene.get("case_direction"))
+
+
+def llm_scene_understanding(ctx: LayerContext, user_text: str, cases,
+                            brain) -> dict:
+    """入口场景理解：规则解析为缝隙时，LLM 推断物理方向（该查什么案例/该追问什么）。
+
+    返回（未做字段抽取）:
+      {"physical_clues": [...], "suggested_questions": [...], "case_direction": [...]}
+    分工：字段抽取（llm_extract_fill）负责'能填字段就填'；场景理解负责'填不了就理解方向'，
+    产出供 scaffold 做补充检索（case_direction）、追问（suggested_questions）、
+    记录线索（physical_clues → state）——不直接改字段值。
+    容错：LLM 坏 JSON / 抛异常 / 无可用结果 → 返回全空结构，调用方不崩溃。
+    """
+    prompt = _build_scene_prompt(ctx, cases)
+    messages = [
+        {"role": "system", "content": prompt},
+        {"role": "user", "content": str(user_text or "")},
+    ]
+    try:
+        resp = brain.chat(messages)
+        content = (resp or {}).get("content")
+    except Exception:
+        content = None
+    obj = _parse_llm_json(content)
+    if obj is None:
+        return {"physical_clues": [], "suggested_questions": [], "case_direction": []}
+    return _normalize_scene_result(obj)
+
+
+def retrieve_cases_by_direction(directions: list, top_k: int = 3) -> list[CaseMatch]:
+    """按场景理解的 case_direction 补充检索：方向词作为可检索信号驱动 score_case。
+
+    'added' 前缀（语义为补充信号，不污染 _initial_input 覆盖判断）进入
+    _case_text 参与 token 命中加分；若方向词全部落空（返回空），回退到
+    当前默认检索结果，保证补充检索永不静默掏空案例。
+    """
+    acc: dict = {"_initial_input": " ".join(str(d) for d in (directions or [])),
+                 "_conversation": " ".join(str(d) for d in (directions or []))}
+    for d in (directions or []):
+        acc[f"added.{d}"] = d
+    res = retrieve_cases(acc, top_k=top_k)
+    if res:
+        return res
+    return retrieve_cases({"_initial_input": "", "_conversation": ""}, top_k=top_k)
+
+
+def _intent_from_text(text: str) -> str:
+    """确定性兜底的意图判定（LLM 缺省/失败时使用）。
+
+    P1-1 触发机制：口径与 scaffold._is_confirmation 保持一致——纯口语确认
+    （"可以/好/是的/行"等）归 confirm，避免纯确认误走缝隙路径触发 LLM。
+    修改优先于确认：含"改成/调整为/改"等修改句式时归 modify，避免"可以改成X"
+    被误判为纯确认；委托/含糊归 unsure（案例兜底，不调 LLM）。
+    """
+    t = (text or "").strip().lower()
+    if any(m in t for m in ("修改", "改成", "改为", "换成", "调整为", "调成", "补", "改")):
+        return "modify"
+    if any(m in t for m in ("不知道", "不清楚", "不确定", "帮我定", "你定",
+                            "你决定", "看着办", "说了算", "按你说", "按你的",
+                            "听你的", "照你说的", "你来安排", "随便", "跳过",
+                            "skip", "unknown", "n/a")):
+        return "unsure"
+    if any(m in t for m in ("确认", "可以", "同意", "没问题", "没问题了", "是的",
+                            "采纳", "可以了", "ok", "yes", "y", "好", "行")):
+        return "confirm"
+    return "answer"
 
 
 # ── 保底机制 ─────────────────────────────────────────────
@@ -1903,26 +2340,201 @@ def build_verification_query(state) -> str:
     return " ".join(p for p in parts if p)[:500]
 
 
+# ── 建议方案数据存储 (方案 A) ─────────────────────────────
+# 每层建议方案生成时完整存进 state.proposal_data（字段值 + 来源 + 解释），
+# 对话只展示精简清单（label = value [来源]），用户追问"为什么/这是什么"时
+# 从存储调出完整解释（get_proposal_detail），不重新生成、不占用展示上下文。
+
+# 参数名的中文物理含义（"这是什么/为什么" 的解释来源）
+_PARAM_DESCRIPTIONS: dict[str, str] = {
+    "P0": "发热总功率；COMSOL Heat Source 按 Heat rate 模式把总功率均匀分配到芯片域体积，"
+          "比热流密度更贴近芯片整体发热的物理事实。",
+    "Q0": "体热源功率密度（W/m^3），用于发热分布在体积内的场景。",
+    "Qb_input": "边界热源/热流密度（W/m^2），用于发热集中在表面而非体积的场景。",
+    "q0_input": "向内热通量（W/m^2），已知表面热流密度时使用。",
+    "h": "对流换热系数，决定边界与环境之间的换热强度；自然对流典型 5~15 W/(m^2*K)，"
+         "风扇强制对流更高，经验值会显著影响温度结果。",
+    "Text": "环境温度（Ambient temperature），对流换热边界的环境侧参考温度。",
+    "T0": "初始/固定温度；温度边界或瞬态初始场需要。",
+    "Tustr": "流入温度（Inflow 边界），共轭传热中流体入口的温度，通常取环境温度。",
+    "U0": "入口平均流速，决定对流换热的强度。",
+    "Uav": "充分发展层流入口的平均速度，Fully Developed Flow 模式用 Uav 指定，"
+           "避免显式建模入口段（长直通道 L/D>>1 时合理）。",
+    "U0in": "入口流速，Velocity 入口边界使用。",
+    "epsilon_rad": "表面发射率，决定表面辐射换热强度；抛光金属约 0.05-0.1，"
+                   "黑漆/阳极氧化表面 0.8-0.95，忽略辐射可能使温升偏高 10°C 以上。",
+    "ds": "薄层/间隙厚度，用于 Thermal Contact 等效薄阻层建模，决定接触热阻大小。",
+    "k": "导热系数（W/(m*K)），材料的导热能力。",
+    "rho": "材料密度（kg/m^3）。",
+    "Cp": "比热容（J/(kg*K)），材料的储热能力。",
+    "p0": "出口压力，压力出口边界默认 0[Pa]。",
+    "V0": "激励电压（电势），用于电势边界。",
+    "Pin": "输入功率，端口/线圈的激励功率。",
+    "time_range": "瞬态求解的时间范围，决定仿真跨度和采样时刻。",
+    "frequency": "工作频率，频域/瞬态求解的激励频率。",
+    "relative_tolerance": "相对容差，求解器收敛精度要求。",
+    "source_mode": "热源模式：Heat rate（总功率）按体积均匀分布，Heat Flux（热流密度）按面积分布。",
+}
+
+# mode/selection 建议值本身的中文含义
+_MODE_VALUE_DESCRIPTIONS: dict[str, str] = {
+    "stationary": "稳态求解：关注最终平衡温度（如结温会不会超过阈值），忽略瞬态过程。",
+    "time_dependent": "瞬态求解：关注升温过程、温度循环、长期运行的寿命问题。",
+    "frequency_transient": "频域瞬态：微波/射频加热过程，激励按频率变化。",
+    "frequency_stationary": "频域稳态：关注频域响应（S参数/谐振）。",
+    "frequency_domain": "频域求解：以激励频率为参数求解稳态响应。",
+    "parametric": "参数扫描：对比不同参数下的结果（如不同风速）。",
+    "heat_transfer": "传热接口族：处理固体导热、对流与辐射的耦合传热。",
+    "conjugate_heat_transfer": "共轭传热：固体导热与流体对流耦合，必须同时建固体域和流体域。",
+    "fluid_dynamics": "流体力学接口：描述空气/水的流动与对流换热。",
+    "structural_mechanics": "结构力学接口：热应力/变形等。",
+    "electromagnetics": "电磁接口族：电场/磁场/射频/微波源。",
+}
+
+
+def _rationale_for_field(f: GuidanceField) -> str:
+    """从来源案例 bc_schema_mapping 的 rationale 字段取设计依据（边界/物理接口）。
+
+    边界字段 key 形如 boundary.<tag>.<feature>.<idx>.<param> → 对应
+    physics_interfaces[i].boundary_conditions[idx].rationale；物理接口字段 →
+    physics_interfaces[i].rationale。取不到返回空串。
+    """
+    if not f.source_case:
+        return ""
+    case = next((c for c in load_cases() if (c.get("case_id") or "") == f.source_case), None)
+    if case is None:
+        return ""
+    mapping = case.get("bc_schema_mapping") or {}
+    parts = f.key.split(".")
+    try:
+        if len(parts) >= 4 and parts[0] == "boundary":
+            tag, feature, idx = parts[1], parts[2], parts[3]
+            for pi in mapping.get("physics_interfaces", []) or []:
+                if pi.get("tag") != tag:
+                    continue
+                bcs = pi.get("boundary_conditions", []) or []
+                if idx.isdigit() and int(idx) < len(bcs) \
+                        and bcs[int(idx)].get("feature_name") == feature:
+                    r = bcs[int(idx)].get("rationale")
+                    if r:
+                        return str(r)
+        if len(parts) >= 2 and parts[0] == "physics":
+            for cand_tag in (parts[1], parts[2] if len(parts) > 2 else ""):
+                for pi in mapping.get("physics_interfaces", []) or []:
+                    if pi.get("tag") == cand_tag and pi.get("rationale"):
+                        return str(pi["rationale"])
+    except (TypeError, ValueError):
+        pass
+    return ""
+
+
+def _field_explanation(f: GuidanceField, value: str) -> str:
+    """为该字段生成"为什么/这是什么"的简要解释（数据存储用，不进对话展示）。
+
+    优先级：参数描述 → mode/selection 值描述 → 案例 bc_schema_mapping 的
+    rationale → 通用模板。解释随字段值确定，不依赖 LLM、不重新生成。
+    """
+    label = f.label or _field_param_name(f.key)
+    val = value or "（未定）"
+    src = f"案例 {f.source_case}" if f.source_case else "知识库"
+    pname = _field_param_name(f.key)
+    head = f"「{label}」建议值 {val}，来自{src} 的标准设置"
+    desc = _PARAM_DESCRIPTIONS.get(pname)
+    if not desc and f.kind in (FieldKind.MODE, FieldKind.SELECTION):
+        desc = _MODE_VALUE_DESCRIPTIONS.get(str(value or "").strip())
+    if not desc:
+        desc = _rationale_for_field(f)
+    if not desc:
+        kws = _PARAM_KEYWORDS.get(pname)
+        if kws:
+            desc = f"该参数即「{'、'.join(list(kws)[:2])}」相关设置。"
+        else:
+            desc = f"该字段按{src}的标准做法给出建议值。"
+    return f"{head}。{desc}"
+
+
 # ── 提示生成 ─────────────────────────────────────────────
 
+def build_layer_proposal(ctx: LayerContext, state) -> list[dict]:
+    """生成该层建议方案（来自匹配案例的字段值，案例兜底）。
+
+    每条: {key, label, value, source_case, required, kind}。
+      - 已确认/已填字段 → 取用户或已确认值
+      - 待填字段 → 取案例建议值（fallback_suggestion 兜底到知识库特征默认）
+    这就是每层"建议方案"的来源：从匹配案例的 bc_schema_mapping 投影到参数级字段，
+    每个字段的建议值即案例的标准设置（阶段 1b 引导产出）。
+
+    方案 A：生成的同时把完整数据（字段值 + 来源 + 解释）存进 state.proposal_data，
+    对话只消费本函数返回的精简清单，解释内容按需由 get_proposal_detail 调出。
+    """
+    proposal: list[dict] = []
+    for f in ctx.fields:
+        if f.status != FieldStatus.PENDING and f.key in (state.field_values or {}):
+            value = state.field_values[f.key]
+        else:
+            value = fallback_suggestion(f)["value"]
+        proposal.append({
+            "key": f.key,
+            "label": f.label,
+            "value": value,
+            "source_case": f.source_case,
+            "required": f.required,
+            "kind": str(f.kind),
+        })
+    if state is not None:
+        state.proposal_data[ctx.key] = _build_proposal_data(ctx, state)
+    return proposal
+
+
 def build_guidance_prompt(ctx: LayerContext, state, entry: bool = False) -> str:
-    """生成注入 LLM 的 [LAYER-ELICIT] 系统提示（当前层目标 + 待问字段 + 来源）。"""
+    """生成注入 LLM 的 [LAYER-ELICIT] 系统提示（建议方案 + 请用户确认/调整）。
+
+    entry 语义（区分"层首次进入"与"继续引导"，由 scaffold 用 proposal_shown 驱动）：
+      - entry=True（每层首次进入）：把匹配案例的建议方案整体呈现给用户（阶段 1b 引导
+        产出）。用户只需'确认'或'微调'。建议值来自匹配案例的字段值（案例兜底）。
+      - entry=False（该层已进入过、建议方案已呈现）：继续引导本轮交互，不重复整张
+        建议方案表，避免 LLM 每次只回'已确认'壳。
+
+    交互语义（scaffold 在代码层确定性处理）：
+      - 用户'确认/同意/可以' → 采纳全部建议
+      - 用户'X改成Y'/'X是Y' → 只改该字段，其余保留建议
+      - 用户'你帮我定'/含糊 → 直接采纳案例建议（标注'基于案例 X 的建议'）
+    """
     L = [f"[SYSTEM] [LAYER-{ctx.index}] 当前层: {ctx.title} (key={ctx.key})",
          f"本层目标: {ctx.goal}"]
     if entry:
-        L.append(f"本层字段清单 ({len(ctx.fields)} 项, 来源案例标注):")
-        for f in ctx.fields:
-            req = "必填" if f.required else "可选"
-            L.append(f"  - {f.label} [{f.key}] ({req}) 建议: {f.suggested_value or '—'} 来源: {f.source_case}")
-    ask = ctx.ask_queue
-    if ask:
-        L.append("本轮请先向用户询问以下字段 (最多 3 项):")
-        for k in ask:
-            f = ctx.field_map.get(k)
-            if f is None:
-                continue
-            L.append(f"  - {f.label} [{k}] (建议: {f.suggested_value or '—'} 来源: {f.source_case})")
-    L.append("用户说'不知道'/'你帮我定'时, 直接采用该字段的'建议'值并标注来源+置信度, 不留空洞。")
+        # 层首次进入：精简建议方案表（方案 A：只展示 label = value [来源]，不展示解释）。
+        # 建议方案由代码直接输出给用户（展示收归代码），此处仅作 LLM 上下文参考，
+        # 不再指示 LLM 转述建议方案。
+        if ctx.fields:
+            proposal = build_layer_proposal(ctx, state)
+            cases = sorted({item["source_case"] for item in proposal if item["source_case"]})
+            case_ref = "、".join(cases) if cases else "知识库"
+            L.append(f"根据知识库（案例 {case_ref}），这类场景本层通常这样设置（建议方案）：")
+            for item in proposal:
+                req = "必填" if item["required"] else "可选"
+                L.append(f"  - {item['label']} = {item['value']}  [来源: {item['source_case']}] ({req})")
+            L.append("（建议方案已由系统代码直接呈现给用户，请确认，或告诉我要调整的项（如'风速改1m/s'）。不要重复展示以上建议方案整表。）")
+            L.append("若用户追问'为什么/这是什么/展开'，从已存储的建议方案数据中调出解释说明。")
+            # 方案 A：该层建议方案已展示 → 标记 shown
+            if state is not None and ctx.key in (state.proposal_data or {}):
+                state.proposal_data[ctx.key]["shown"] = True
+        else:
+            L.append("本层暂无建议字段，可向用户确认是否跳过，或继续下一层。")
+        L.append("交互语义：")
+        L.append("  - 用户说'确认/同意/可以' → 采纳全部建议")
+        L.append("  - 用户说'X改成Y'/'X是Y' → 只改该字段，其余保留建议")
+        L.append("  - 用户说'你帮我定'/含糊 → 直接采纳案例建议，标注'基于案例 X 的建议'")
+    else:
+        # 层已进入过（建议方案已呈现）：继续引导，不重复整表
+        if ctx.fields:
+            L.append("本层建议方案已在上轮呈现给用户。继续按交互语义引导：")
+            L.append("  - 用户说'确认/同意/可以' → 采纳全部建议，进入本层确认")
+            L.append("  - 用户说'X改成Y'/'X是Y' → 只改该字段，其余保留建议")
+            L.append("  - 用户说'你帮我定'/含糊 → 直接采纳案例建议，标注'基于案例 X 的建议'")
+            L.append("  - 仍有未确认字段时，在建议值基础上请用户确认或微调")
+        else:
+            L.append("本层暂无建议字段，可向用户确认是否跳过，或继续下一层。")
     return "\n".join(L)
 
 
@@ -1941,6 +2553,90 @@ def build_confirm_prompt(ctx: LayerContext, state) -> str:
             L.append(f"  - {f.label} = {val}  [来源: {sc}, 置信度: {conf}]")
     L.append("用户确认后进入下一层; 用户补充/修改则回到本层重新收集。")
     return "\n".join(L)
+
+
+def _one_field_detail(f: dict) -> str:
+    """格式化单条字段的完整解释（含来源与解释）。"""
+    req = "必填" if f.get("required") else "可选"
+    src = f.get("source_case") or "知识库"
+    expl = f.get("explanation") or ""
+    return f"- {f.get('label')} = {f.get('value')}  [来源: {src}] ({req})：{expl}"
+
+
+def _format_proposal_detail(data: dict, field_label=None) -> str:
+    """把存储的建议方案数据格式化为可读文本。
+
+    field_label=None → 返回该层全部字段的解释；否则返回命中的单字段解释
+    （先精确匹配 label/value，再对 label/value 做包含匹配，用户口语追问可命中）。
+    """
+    fields = data.get("fields") or []
+    explanations = data.get("explanations") or {}
+    if field_label:
+        q = str(field_label).strip()
+        if q:
+            ql = q.lower()
+            for f in fields:
+                if str(f.get("label")) == q or str(f.get("value")) == q:
+                    return _one_field_detail(f)
+            for f in fields:
+                hay = f"{f.get('label')} {f.get('value')}"
+                if ql and ql in hay.lower():
+                    return _one_field_detail(f)
+            return explanations.get(q, f"（未找到字段「{q}」的详细解释，以下是该层建议方案全文：）\n"
+                                     + _format_proposal_detail(data))
+    if not fields:
+        return "（该层暂无建议方案字段）"
+    lines = [f"- {f.get('label')} = {f.get('value')}  [来源: {f.get('source_case') or '知识库'}]"
+             f" ({'必填' if f.get('required') else '可选'})：{f.get('explanation') or ''}"
+             for f in fields]
+    return "\n".join(lines)
+
+
+def get_proposal_detail(state, layer_key: str, field_label=None) -> str:
+    """用户追问时，从 state.proposal_data 调出该层/该字段的完整解释（方案 A）。
+
+    只读取已存储的数据并格式化，不重新生成（存储缺失时才用当前层上下文现算，
+    不调 LLM）。返回可直接注入对话的文本。
+    """
+    data = (state.proposal_data or {}).get(layer_key)
+    if data and (data.get("fields") or data.get("explanations")):
+        return _format_proposal_detail(data, field_label)
+    ctx = (state.layer_contexts or {}).get(layer_key)
+    if ctx is not None:
+        data = _build_proposal_data(ctx, state)
+        return _format_proposal_detail(data, field_label)
+    return f"（暂无 {layer_key} 层的建议方案解释）"
+
+
+def _build_proposal_data(ctx: LayerContext, state) -> dict:
+    """构建该层建议方案数据（fields + explanations + shown/proposal_asked）。
+
+    build_layer_proposal 生成并存这份数据；此处用于存储缺失时的兜底重建。
+    """
+    rich_fields: list[dict] = []
+    explanations: dict[str, str] = {}
+    for f in ctx.fields:
+        if f.status != FieldStatus.PENDING and f.key in (state.field_values or {}):
+            value = state.field_values[f.key]
+        else:
+            value = fallback_suggestion(f)["value"]
+        expl = _field_explanation(f, value)
+        rich_fields.append({
+            "label": f.label,
+            "value": value,
+            "source_case": f.source_case,
+            "required": f.required,
+            "kind": str(f.kind),
+            "explanation": expl,
+        })
+        explanations[f.label] = expl
+    prev = (state.proposal_data or {}).get(ctx.key) or {}
+    return {
+        "fields": rich_fields,
+        "explanations": explanations,
+        "shown": prev.get("shown", False),
+        "proposal_asked": prev.get("proposal_asked", False),
+    }
 
 
 # ── 便捷入口（供外部调用） ───────────────────────────────

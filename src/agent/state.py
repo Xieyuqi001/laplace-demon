@@ -117,6 +117,24 @@ class SessionState:
         self.plan_draft: dict | None = None         # assemble_plan 产出的方案雏形
         self.layer_confirm_asked: bool = False      # 当前层确认是否已陈列
         self.guidance_no_progress: int = 0          # gathering 连续无推进轮数（D4 卡死逃生计数）
+        # 每层建议方案数据（方案 A：生成时完整存储，对话只展示精简版）
+        # 结构: layer_key -> {fields:[{label,value,source_case,required,kind,explanation}],
+        #                     explanations:{label:str}, shown:bool, proposal_asked:bool}
+        self.proposal_data: dict = {}
+
+        # 本轮是否由代码直接输出（展示/追问/确认收归代码，LLM 不再转述）
+        # 由 _run_guidance 每轮设置，_code_present_guidance_round 消费后清空。
+        # 取值: None | "proposal"（展示精简建议方案）| "ask_missing"（追问缺失必填字段）
+        #      | "confirm"（展示确认清单）
+        self.pending_presentation: str | None = None
+
+        # ── 入口场景理解（缝隙 → LLM 推断物理方向）──
+        # 规则解析为空、字段抽取也填不上时，LLM 推断物理方向：
+        #   - scene_clues: 累计的物理线索（physical_clues），供后续引导参考
+        #   - pending_scene: 待代码转述的澄清问题（suggested_questions），
+        #     由 _code_present_scene_round 消费后清空；{questions:[...]}
+        self.scene_clues: list[str] = []
+        self.pending_scene: dict | None = None
 
         # 记录初始输入
         if user_input:
@@ -319,4 +337,6 @@ class SessionState:
             "field_value_count": len(self.field_values),
             "plan_draft_ready": self.plan_draft is not None,
             "guidance_no_progress": self.guidance_no_progress,
+            "proposal_data_layers": sorted((self.proposal_data or {}).keys()),
+            "scene_clues": list(self.scene_clues),
         }

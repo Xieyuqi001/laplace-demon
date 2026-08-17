@@ -22,6 +22,14 @@ import json
 from typing import Optional
 
 from . import guidance
+from . import task_card
+from .task_card import (
+    build_task_card,
+    build_followup_card,
+    card_to_message,
+    TASK_CARD_MARKER,
+    PROPOSAL_FOLLOWUP_MARKER,
+)
 from .challenge import (
     compute_challenge_level,
     CHALLENGE_ACCEPT,
@@ -43,19 +51,19 @@ from .schema_formatter import (
 STAGE_HINTS = {
     "eliciting": (
         "[SYSTEM STAGE: ELICITING]\n"
-        "当前阶段: 信息收集。系统已按知识库因子集识别缺失因子并注入 [ELICIT-MISSING] 清单。你需要:\n"
+        "当前阶段: 信息收集。系统已按知识库因子集识别缺失因子并注入 [ELICIT-MISSING] 清单,"
+        "检索/验证由系统代码自动执行。你需要:\n"
         " - 一次性把缺失因子清单完整呈现给用户, 请用户逐项回答 (不要一次只问一个)\n"
         " - 用户可在一条回复里给出多个因子值, 也可能分批补充\n"
         " - 用户说'不知道'/'你帮我定'时, 从知识库判断的 implication 字段取默认值并标注来源+可信度, 不要留下空洞\n"
-        " - 每获得信息,可调用 retrieve_factor_judgments / validate_magnitude 获取专家判断\n"
+        " - 你没有工具可调用, 不要尝试调用任何工具\n"
         " - 只有所有缺失因子都被确认(或用户明确授权用默认值)后,才进入 VERIFYING 阶段"
     ),
     "verifying": (
         "[SYSTEM STAGE: VERIFYING]\n"
-        "当前阶段: 核查验证。你需要:\n"
-        " - 调用 retrieve_negation_knowledge 检查是否踩到已知反例\n"
-        " - 调用 validate_magnitude 验证参数量级是否合理\n"
-        " - 如果发现反例或量级异常,向用户确认\n"
+        "当前阶段: 核查验证。系统已自动执行反例检索与量级验证并注入结果, 你没有工具可调用。你需要:\n"
+        " - 根据注入的反例/量级结果判断是否存在风险, 向用户确认\n"
+        " - 如果发现反例或量级异常, 明确说明并给出替代建议\n"
         " - 如果一切正常或已处理所有问题,进入 CONVERGING 阶段"
     ),
     "converging": (
@@ -73,13 +81,20 @@ STAGE_HINTS = {
 }
 
 # 分层引导模式下的 eliciting 阶段提示 (替代扁平批量清单)
+# 阶段 1b: 引导产出 = 建议方案给用户确认，不是逼用户填字段。
+#
+# 已废弃 (由 task_card 取代)：分层引导每轮注入一张精确的 [TASK-CARD] 任务指令卡
+# （当前在哪 / 你的任务 / 你不要做），不再需要这条模糊的阶段提示让 LLM 猜该做什么。
+# 保留常量仅供阅读与回退参考，_inject_stage_hint 在 guidance_mode+eliciting 不再注入。
 GUIDANCE_STAGE_HINT = (
     "[SYSTEM STAGE: ELICITING (分层引导)]\n"
-    "当前阶段: 分层信息收集。系统按固定分层骨架 (整体→几何→物理场→材料→边界条件→求解) "
-    "逐层引导，每层字段清单由知识库匹配案例动态生成 (到参数级)。你需要:\n"
-    " - 按注入的 [LAYER-*] 提示组织提问, 每轮 1-3 个字段\n"
-    " - 用户说'不知道'/'你帮我定'时, 采用提示中的知识库建议值并标注来源+置信度, 不留空洞\n"
-    " - 每层字段全部确认后, 系统会注入 [LAYER-CONFIRM] 提示, 你负责陈列确认值请用户确认\n"
+    "当前阶段: 分层方案引导。系统按固定分层骨架 (整体→几何→物理场→材料→边界条件→求解) "
+    "逐层引导，每层由知识库匹配案例生成建议方案 (到参数级)。你需要:\n"
+    " - 按注入的 [LAYER-*] 提示，把该层建议方案整体呈现给用户，请用户确认或调整\n"
+    " - 用户说'确认/同意/可以' → 采纳该层建议方案 (标注'基于案例 X 的建议')\n"
+    " - 用户说'X改成Y'/'X是Y' (如'风速改1m/s') → 只改该字段，其余保留建议方案\n"
+    " - 用户说'你帮我定'/含糊 → 直接采用建议方案并标注来源+置信度, 不留空洞\n"
+    " - 每层方案确认后, 系统会注入 [LAYER-CONFIRM] 提示, 你负责陈列确认值请用户确认\n"
     " - 全部 6 层确认后自动进入 VERIFYING 阶段"
 )
 
@@ -272,6 +287,23 @@ class Scaffold:
                 if state.guidance_mode:
                     # 分层引导循环 (确定性编排, 边聊边检索)
                     messages = self._run_guidance(messages, verbose)
+                    # 入口场景理解优先：上轮用户描述是缝隙（字段抽不上），LLM 推断的
+                    # 物理方向 → 代码直接转述澄清问题并收取回答（转向追问，不重复 LLM），
+                    # 先于常规展示，避免常规建议方案再次抢走本轮。
+                    if state.pending_scene:
+                        scene_result = self._code_present_scene_round(messages, verbose)
+                        if scene_result == "exit":
+                            return "对话已终止。"
+                        if scene_result == "handled":
+                            continue
+                    # 展示/追问收归代码: 进入某层 → 代码直接输出建议方案 (字段=值 [来源]),
+                    # 追问只覆盖"必填但没建议值"的字段, 确认/推进全由代码完成。
+                    # LLM 不再转述建议方案、不自主追问、不调工具。
+                    code_result = self._code_present_guidance_round(messages, verbose)
+                    if code_result == "exit":
+                        return "对话已终止。"
+                    if code_result == "handled":
+                        continue
                 else:
                     # 首次进入 eliciting: 用知识库检索结果确定缺失因子集
                     # 并注入单轮批量清单 (一次性列出所有缺失因子, 不逐轮追问)
@@ -288,7 +320,9 @@ class Scaffold:
                 self._inject_stage_hint(messages)
 
             # ── 调用大脑 ───────────────────────────────
-            response = self.brain.chat(messages, self.tool_defs)
+            # 工具调用收归代码: LLM 不再被授予工具 (检索/验证/量级校验全由代码驱动),
+            # 增强模式下不传 tool_defs, LLM 无工具可调。
+            response = self.brain.chat(messages)
 
             # ── 工具调用 ───────────────────────────────
             if self.brain.has_tool_call(response):
@@ -334,7 +368,7 @@ class Scaffold:
 
                     if state.guidance_mode:
                         # 分层引导: 白话→字段 + 保底 + 边聊边检索 + 层确认
-                        self._handle_guidance_user_input(user_input, verbose)
+                        self._handle_guidance_user_input(user_input, verbose, messages=messages)
                         continue
 
                     # 批量模式: 扫描整条回答, 覆盖所有命中关键词的缺失因子
@@ -441,7 +475,7 @@ class Scaffold:
                             # D1: 分层引导下重开"最相关层"，避免 current_layer=None 的
                             #     僵尸死锁；并把补充文本立即解析进该层（无需用户再答一遍）。
                             guidance.resume_guidance(state, user_input, verbose)
-                            self._handle_guidance_user_input(user_input, verbose)
+                            self._handle_guidance_user_input(user_input, verbose, messages=messages)
                         else:
                             state.reset_elicit()
                         state.draft_shown = False
@@ -583,13 +617,27 @@ class Scaffold:
         """分层引导每步编排（在调大脑之前执行）。
 
         1) begin_session（首轮）：detect_focus → retrieve_cases(全层一次) → build_manual
-           → 注入 [LAYER-N] 提示（overall）
-        2) 当前层 status 机：
-           - gathering  → build_guidance_prompt 注入 [LAYER-ELICIT]（本轮待问字段清单 + 来源）
-           - confirming → 若 layer_confirm_asked 未发，注入 [LAYER-CONFIRM] 提示
+           → 注入 [TASK-CARD] 任务卡（proposal_present，附首层建议方案）
+        2) 当前层 status 机（每轮查表生成一张任务卡，LLM 不用从多提示里猜）：
+           - gathering  → 首次进入（entry=True）注入 proposal_present 卡；
+                          已进入过（entry=False）注入 respond 卡
+           - confirming → 若 layer_confirm_asked 未发，注入 confirm_list 卡
         3) 返回更新后的 messages（大脑据此组织自然语言提问 / 陈列）
+
+        任务卡内容（当前在哪 / 你的任务 / 你不要做）由 task_card 模块查表生成，
+        代码确定性；build_guidance_prompt / build_confirm_prompt 继续生成建议方案/
+        确认清单，作为卡内"参考内容"随卡注入，展示与否由代码控制。
+
+        每轮同时设置 state.pending_presentation（展示/追问收归代码）：
+          - "proposal"    → 代码直接输出该层精简建议方案（LLM 不转述）
+          - "ask_missing" → 代码只追问"必填但没建议值"的字段（有建议值的不追问）
+          - "confirm"     → 代码直接输出确认清单
+          - None          → 本轮交回 LLM（仅用户追问"为什么"等语言场景）
+        标记由 _code_present_guidance_round 消费后清空。
         """
         state = self.state
+        # 每轮重置：由下方分支按层状态决定本轮是否代码直接输出
+        state.pending_presentation = None
 
         # 首轮: 全层一次检索 → 手册骨架 → 进入 overall 层
         if not state.manual:
@@ -598,8 +646,11 @@ class Scaffold:
             state.layer_contexts[ctx.key] = ctx
             state.current_layer = ctx.key
             ctx.ask_queue = guidance.next_question(ctx, guidance.build_accumulated(state))
-            return self._replace_guidance_hint(
-                messages, guidance.build_guidance_prompt(ctx, state, entry=True))
+            ctx.proposal_shown = True  # 首轮 overall 建议方案由代码直接输出
+            card = build_task_card(state, entry=True)
+            hint = card_to_message(card, guidance.build_guidance_prompt(ctx, state, entry=True))
+            state.pending_presentation = "proposal"  # 代码直接展示建议方案
+            return self._replace_guidance_hint(messages, hint, marker=TASK_CARD_MARKER)
 
         ctx = state.current_layer_ctx()
         if ctx is None:
@@ -617,26 +668,202 @@ class Scaffold:
         if ctx.status == "confirming":
             if not state.layer_confirm_asked:
                 state.layer_confirm_asked = True
-                return self._replace_guidance_hint(
-                    messages, guidance.build_confirm_prompt(ctx, state),
-                    marker="[LAYER-CONFIRM]")
+                card = build_task_card(state)
+                hint = card_to_message(card, guidance.build_confirm_prompt(ctx, state))
+                state.pending_presentation = "confirm"  # 代码直接输出确认清单
+                return self._replace_guidance_hint(messages, hint, marker=TASK_CARD_MARKER)
             return messages
 
         # gathering: 确保 ask_queue 非空
         if not ctx.ask_queue:
             ctx.ask_queue = guidance.next_question(ctx, guidance.build_accumulated(state))
-        return self._replace_guidance_hint(
-            messages, guidance.build_guidance_prompt(ctx, state, entry=False))
+        # 每层首次走 gathering → entry=True（呈现建议方案）；已进入过 → entry=False（继续引导）
+        entry = not ctx.proposal_shown
+        ctx.proposal_shown = True
+        card = build_task_card(state, entry=entry)
+        hint = card_to_message(card, guidance.build_guidance_prompt(ctx, state, entry=entry))
+        if entry:
+            state.pending_presentation = "proposal"  # 进入某层 → 代码直接展示建议方案
+        elif guidance.missing_required_fields(ctx):
+            state.pending_presentation = "ask_missing"  # 只追问缺失必填字段（有建议值的不追问）
+        return self._replace_guidance_hint(messages, hint, marker=TASK_CARD_MARKER)
 
-    def _handle_guidance_user_input(self, user_input: str, verbose: bool = True) -> None:
+    def _code_present_guidance_round(self, messages: list[dict], verbose: bool = True):
+        """代码直接输出本轮内容并收取用户输入（展示/追问/确认收归代码）。
+
+        消费 _run_guidance 设置的 state.pending_presentation：
+          - "proposal"    → 代码直接 print 精简建议方案（字段=值 [来源]）；
+                            存在缺失必填字段时一并追问（每层只问必填但没建议值的字段）
+          - "ask_missing" → 只追问"必填但没建议值"的字段，有建议值的不追问
+          - "confirm"     → 代码直接 print 本层确认清单
+
+        返回：
+          - None      本轮不由代码展示（交由 LLM 轮处理，如用户追问"为什么"）
+          - "handled" 代码已完整处理本轮（调用方跳过 brain.chat 并继续循环）
+          - "exit"    用户输入退出指令
+        """
+        state = self.state
+        present = state.pending_presentation
+        if present is None:
+            return None
+        state.pending_presentation = None
+        ctx = state.current_layer_ctx()
+        if ctx is None:
+            # 防御: 标记存在但无当前层（如层状态异常）→ 交回 LLM 轮处理
+            return None
+
+        if present == "proposal":
+            text = self._format_proposal_display(ctx, state)
+            missing = guidance.missing_required_fields(ctx)
+            if missing:
+                text += "\n" + self._format_missing_required(ctx, missing)
+        elif present == "ask_missing":
+            missing = guidance.missing_required_fields(ctx)
+            text = self._format_missing_required(ctx, missing) if missing else "（缺失必填项已填完）"
+        else:  # "confirm"
+            text = self._format_confirm_display(ctx, state)
+
+        print(f"\n{text}")
+        if self.dry_run:
+            user_input = self._guidance_dry_input(state)
+            if verbose:
+                print(f">>> {user_input} (dry-run)")
+        else:
+            user_input = input(">>> ").strip()
+        if user_input.lower() in ("q", "quit", "exit", "退出"):
+            return "exit"
+        messages.append({"role": "user", "content": user_input})
+        state.update_mentioned("_last_input", user_input)
+        self._handle_guidance_user_input(user_input, verbose, messages=messages)
+        return "handled"
+
+    def _format_proposal_display(self, ctx, state) -> str:
+        """代码直接输出的精简建议方案（字段=值 [来源]），不经 LLM 转述。"""
+        proposal = guidance.build_layer_proposal(ctx, state)
+        if not proposal:
+            return f"第 {ctx.index} 层 {ctx.title}（{ctx.key}）：本层暂无建议字段。"
+        missing = set(guidance.missing_required_fields(ctx))
+        cases = sorted({p["source_case"] for p in proposal if p["source_case"]})
+        case_ref = "、".join(cases) if cases else "知识库"
+        lines = [f"第 {ctx.index} 层 {ctx.title}（{ctx.key}）：根据知识库（案例 {case_ref}），本层建议方案："]
+        for p in proposal:
+            if p["key"] in missing:
+                # 缺失必填字段无建议值 → 标注待补充，交由下方追问
+                lines.append(f"  - {p['label']} = （待补充）")
+                continue
+            src = p["source_case"] or "知识库"
+            req = "（必填）" if p["required"] else ""
+            lines.append(f"  - {p['label']} = {p['value']}  [来源: {src}] {req}".rstrip())
+        lines.append("回复'确认'采纳全部，或告诉我要调整的项（如'风速改1m/s'）；问我'为什么'会解释依据。")
+        return "\n".join(lines)
+
+    def _format_missing_required(self, ctx, missing) -> str:
+        """代码直接追问"必填但没建议值"的字段（有建议值的不追问）。"""
+        lines = ["以下必填项没有可参考的建议值，请补充："]
+        for key in missing:
+            f = ctx.field_map.get(key)
+            label = f.label if f else key
+            lines.append(f"  - {label}（{key}）")
+        return "\n".join(lines)
+
+    def _format_scene_understanding(self, state) -> str:
+        """代码直接输出的场景理解转述：物理线索 + 该追问的澄清问题。
+
+        入口缝隙（'加了散热器还是烫'）时，LLM 推断的 physical_clues 是
+        内部线索（记录进 state），suggested_questions 才转述给用户追问。
+        """
+        clues = list(state.scene_clues or [])
+        lines = []
+        if clues:
+            lines.append("根据描述，我判断可能的原因：")
+            lines += [f"  - {c}" for c in clues]
+        q = (state.pending_scene or {}).get("questions") or []
+        if q:
+            lines.append("我先确认几个方向：")
+            lines += [f"  - {s}" for s in q]
+        if not lines:
+            lines = ["（暂无法判断方向，请描述得更具体些）"]
+        return "\n".join(lines)
+
+    def _code_present_scene_round(self, messages: list[dict],
+                                  verbose: bool = True):
+        """代码直接转述场景理解的澄清问题并收取回答（入口缝隙转向追问）。
+
+        返回：
+          - "handled" 本轮已由代码完整处理（回答将进入下一轮 _handle_guidance_user_input）
+          - "exit"    用户输入退出指令
+        消费后清空 state.pending_scene；转述只展示 suggested_questions，
+        physical_clues 已记录进 state（_handle_scene_understanding 写入），不再重复展示。
+        """
+        state = self.state
+        if not state.pending_scene:
+            return None
+        # 层已推进（confirming / 换层）时放弃转述澄清问题，避免追问错层。
+        cur = state.current_layer_ctx()
+        if cur is None or cur.status != guidance.LayerStatus.GATHERING:
+            state.pending_scene = None
+            return None
+        text = self._format_scene_understanding(state)
+        print(f"\n{text}")
+        if self.dry_run:
+            user_input = self._guidance_dry_input(state)
+            if verbose:
+                print(f">>> {user_input} (dry-run)")
+        else:
+            user_input = input(">>> ").strip()
+        if user_input.lower() in ("q", "quit", "exit", "退出"):
+            return "exit"
+        messages.append({"role": "user", "content": user_input})
+        state.update_mentioned("_last_input", user_input)
+        state.pending_scene = None
+        # 与 _code_present_guidance_round 一致：本轮收集的回答立即解析进引导，
+        # 不留在 messages 里等下一轮（否则下一轮会重复展示建议方案）。
+        self._handle_guidance_user_input(user_input, verbose, messages=messages)
+        return "handled"
+
+    def _format_confirm_display(self, ctx, state) -> str:
+        """代码直接输出的本层确认清单（含来源标注）。"""
+        lines = [f"第 {ctx.index} 层 {ctx.title}（{ctx.key}）信息已收集完毕，确认值："]
+        if not ctx.fields:
+            lines.append("  （本层无待确认字段）")
+        for f in ctx.fields:
+            if f.key in (state.field_values or {}):
+                val = state.field_values[f.key]
+                src = state.field_source.get(f.key, {}) or {}
+                sc = src.get("source_case", f.source_case) or "知识库"
+                conf = src.get("confidence", f.confidence)
+                lines.append(f"  - {f.label} = {val}  [来源: {sc}, 置信度: {conf}]")
+        lines.append("回复'确认'进入下一层，或指出要修改的项。")
+        return "\n".join(lines)
+
+    def _handle_guidance_user_input(self, user_input: str, verbose: bool = True,
+                                    messages: Optional[list[dict]] = None) -> None:
         """分层引导用户回答处理（eliciting 文字输出后）。
 
+        - 用户追问建议方案（为什么/这是什么/展开）→ 从 proposal_data 调出完整解释
+          注入上下文（方案 A），不当作普通回答去填字段
         - confirming → 用户确认则记层完成并推进下一层；补充则回到 gathering 重新解析
         - gathering  → 结构化抽取 → 保底 → 边聊边检索 → 全部确认则进入 confirming
         """
         state = self.state
         ctx = state.current_layer_ctx()
         if ctx is None:
+            return
+
+        # 方案 A: 用户追问建议方案依据 → 调出已存储的完整解释注入上下文
+        # 以"任务指令卡"形式注入（proposal_followup：当前在哪/你的任务/你不要做），
+        # 标记独立于主卡 [TASK-CARD]，避免被下一轮 _run_guidance 的主卡覆盖。
+        if self._is_proposal_followup(user_input):
+            detail = guidance.get_proposal_detail(state, ctx.key, user_input)
+            if messages is not None:
+                card = build_followup_card(state)
+                hint = card_to_message(card, detail, marker=PROPOSAL_FOLLOWUP_MARKER)
+                messages = self._replace_guidance_hint(
+                    messages, hint, marker=PROPOSAL_FOLLOWUP_MARKER)
+            if ctx.key in (state.proposal_data or {}):
+                state.proposal_data[ctx.key]["proposal_asked"] = True
+            if verbose:
+                print(f"  [引导] 用户追问建议方案 → 调出 {ctx.key} 层完整解释")
             return
 
         if ctx.status == "confirming":
@@ -675,22 +902,45 @@ class Scaffold:
             state.layer_confirm_asked = False
             fills_n = self._apply_guidance_fills(ctx, user_input, verbose)
             self._post_guidance_fills(verbose)
+            self._handle_scene_understanding(
+                ctx, getattr(self, "_last_parse_result", None), verbose)
             self._check_gathering_stall(user_input, fills_n, verbose)
             return
 
         # gathering: 解析用户白话 → 字段值
         fills_n = self._apply_guidance_fills(ctx, user_input, verbose)
         self._post_guidance_fills(verbose)
+        self._handle_scene_understanding(
+            ctx, getattr(self, "_last_parse_result", None), verbose)
         self._check_gathering_stall(user_input, fills_n, verbose)
 
     def _apply_guidance_fills(self, ctx, user_input: str, verbose: bool) -> int:
-        """结构化抽取用户回答 + 保底（用户不确定 → KB 建议 + 来源标注）。
+        """结构化抽取用户回答 + 建议方案采纳（阶段 1b）+ 入口场景理解。
 
         返回本次新增 field_values 数量（供 D4 无进展检测用）。
+        1b 交互语义（引导产出 = 建议方案，不是逼用户填字段）：
+          - 用户'确认/同意/可以' → 采纳该层全部建议（标注'基于案例 X'）
+          - 用户'X改成Y'/'X是Y' → 只改该字段，其余采纳案例建议
+          - 用户'你帮我定'/含糊 → 直接采纳案例建议（标注来源）
+
+        入口场景理解（缝隙，如'加了散热器还是烫'）：
+          - parse_answer 返回 physical_clues / suggested_questions / case_direction
+            → 记录线索进 state、追加该追问的澄清问题、用方向词补充检索。
         """
         state = self.state
         before = len(state.field_values)
-        fills = guidance.parse_answer(ctx, user_input)
+        result = guidance.parse_answer(
+            ctx, user_input, brain=self.brain,
+            layer_fields=ctx.fields,
+            case_matches=state.retrieved_cases or [])
+        # 入口场景理解的结果（physical_clues / suggested_questions / case_direction）
+        # 由调用方在 _post_guidance_fills 之后消费（_handle_scene_understanding），
+        # 避免 refresh_with_retrieval 重算 ask_queue 把追加的追问覆盖掉。
+        self._last_parse_result = result
+        if verbose and (result.intent != "answer" or result.layer_hint):
+            hint = f" | 层提示: {result.layer_hint}" if result.layer_hint else ""
+            print(f"  [引导] 解析意图: {result.intent}{hint}")
+        fills = result.fills
         for f in fills:
             state.field_values[f.key] = f.value
             src_case = ctx.field_map[f.key].source_case if f.key in ctx.field_map else ""
@@ -702,21 +952,112 @@ class Scaffold:
             guidance.mark_field_confirmed(ctx, f.key)
             if verbose:
                 print(f"  [引导] 字段已填: {f.key} = {f.value}")
-        if Scaffold._is_skip_answer(user_input):
-            for key in guidance.pending_fields(ctx):
-                f = ctx.field_map[key]
-                sug = guidance.fallback_suggestion(f)
-                state.field_values[key] = sug["value"]
-                state.field_source[key] = {
-                    "source_case": f.source_case,
-                    "confidence": sug["confidence"],
-                    "evidence": sug["evidence"],
-                    "source": "agent_inferred",
-                }
-                guidance.mark_field_kb_suggested(ctx, key)
-                if verbose:
-                    print(f"  [引导] KB建议: {key} = {sug['value']} ({sug['evidence']})")
+        # 1b: 确认/微调/委托 → 其余字段采纳案例建议（标注'基于案例 X 的建议'），
+        # 避免逐字段追问（用户全程只需'确认'或'微调'）。
+        if (Scaffold._is_skip_answer(user_input) or fills
+                or Scaffold._is_confirmation(user_input)):
+            self._adopt_pending_suggestions(ctx, verbose)
         return len(state.field_values) - before
+
+    def _handle_scene_understanding(self, ctx, result, verbose: bool) -> None:
+        """处理入口场景理解结果：记录线索 / 追加该追问的澄清问题 / 方向词补充检索。
+
+        result 来自 parse_answer（FillResult），缝隙且字段抽不上时携带：
+          - physical_clues：LLM 推断的物理方向（记录进 state.scene_clues，供后续引导参考）
+          - suggested_questions：该追问什么（追加进当前层 ask_queue，引导转向）
+          - case_direction：该查什么案例（方向词补充检索，刷新 matched_cases）
+        三者全空 = 无场景理解产出（字段抽取已处理），本函数为空操作。
+        """
+        state = self.state
+        clues = list(getattr(result, "physical_clues", None) or [])
+        questions = list(getattr(result, "suggested_questions", None) or [])
+        directions = list(getattr(result, "case_direction", None) or [])
+        if not (clues or questions or directions):
+            return
+
+        # 1) physical_clues → state（供后续引导/方案引用，作为物理方向的追踪记录）
+        if clues:
+            state.scene_clues.extend(clues)
+            if verbose:
+                for c in clues:
+                    print(f"  [场景理解] 物理线索: {c}")
+
+        # 2) suggested_questions → 当前层 ask_queue（引导转向：先问该追问的，
+        #    再问原字段问题），不重复追加；同时记 pending_scene 供本轮代码转述追问。
+        #    仅在层仍处 gathering 时生效（_post_guidance_fills 可能已把层推进到
+        #    confirming，此时字段已收集完，澄清问题不再有意义）。
+        if questions and ctx.status == guidance.LayerStatus.GATHERING:
+            q = state.current_layer_ctx()
+            if q is not None:
+                existing = set(q.ask_queue)
+                new = [s for s in questions if s not in existing]
+                if new:
+                    q.ask_queue = new + list(q.ask_queue)
+                    if verbose:
+                        for s in new:
+                            print(f"  [场景理解] 追加追问: {s}")
+            state.pending_scene = {"questions": list(questions)}
+
+        # 3) case_direction → 方向词补充检索（刷新 matched_cases / current layer fields）。
+        #    检索由代码确定性驱动；scaffold 侧仅在进入代码展示轮（_run_guidance）前刷新，
+        #    避免每条补充案例硬插进问询（direction case 仅作字段来源/参考）。
+        #    top_k=4 略大于主检索（3），让方向指向的案例（如 thermal_contact_package）
+        #    确实进入结果集参与字段来源。
+        if directions:
+            cases = guidance.retrieve_cases_by_direction(directions, top_k=4)
+            if cases:
+                state.retrieved_cases = cases
+                old_top = (state.manual.matched_cases[0].case_id
+                           if state.manual and state.manual.matched_cases else None)
+                new_top = cases[0].case_id if cases else None
+                # 方向检索有实质命中（top 或数量变化）→ 重建手册（补充字段来源）。
+                # 未命中（方向词无效）→ 保留现手册，方向线索仍记录。
+                if old_top != new_top or len(cases) > len(state.manual.matched_cases or []):
+                    focus = state.focus_profile
+                    if isinstance(focus, dict):
+                        from .guidance import FocusProfile
+                        focus = FocusProfile(
+                            study_type=focus.get("study_type", "stationary"),
+                            concern=focus.get("concern", ""),
+                            driver=focus.get("driver", ""),
+                            equation_hints=list(focus.get("equation_hints", [])),
+                            solver_hint=focus.get("solver_hint", {}),
+                        )
+                    accumulated = guidance.build_accumulated(state)
+                    state.manual = guidance.build_manual(
+                        accumulated, focus, cases, round_=state.guidance_round)
+                    guidance.refresh_layer(ctx, state.manual)
+                    if verbose:
+                        print(f"  [场景理解] 方向词补充检索 → 重建手册, "
+                              f"top={cases[0].case_id} ({len(cases)} 案例)")
+
+    def _adopt_pending_suggestions(self, ctx, verbose: bool = False) -> int:
+        """1b: 把该层剩余 pending 字段用案例建议值填上（标注'基于案例 X 的建议'）。
+
+        返回本次补填字段数。触发场景：
+          - 用户'确认/同意/可以' → 采纳全部建议
+          - 用户'X改成Y'/'X是Y' → 只改该字段，其余保留建议
+          - 用户'你帮我定'/含糊 → 直接采纳案例建议（来源标注）
+        """
+        state = self.state
+        n = 0
+        for key in guidance.pending_fields(ctx):
+            f = ctx.field_map.get(key)
+            if f is None or f.status != guidance.FieldStatus.PENDING:
+                continue
+            sug = guidance.fallback_suggestion(f)
+            state.field_values[key] = sug["value"]
+            state.field_source[key] = {
+                "source_case": f.source_case,
+                "confidence": sug["confidence"],
+                "evidence": sug["evidence"],
+                "source": "agent_inferred",
+            }
+            guidance.mark_field_kb_suggested(ctx, key)
+            n += 1
+            if verbose:
+                print(f"  [引导] 采纳案例建议: {key} = {sug['value']} (基于案例 {f.source_case})")
+        return n
 
     def _post_guidance_fills(self, verbose: bool) -> None:
         """补填已覆盖字段 + 边聊边检索 + 本层全部确认 → 进入 confirming。"""
@@ -848,6 +1189,20 @@ class Scaffold:
         )
 
     @staticmethod
+    def _is_proposal_followup(text: str) -> bool:
+        """判断用户是否为追问建议方案依据（方案 A：为什么/这是什么/展开）。
+
+        命中 → scaffold 从 proposal_data 调出完整解释，不当作普通回答填字段。
+        """
+        t = (text or "").strip().lower()
+        markers = (
+            "为什么", "为啥", "为何", "什么原理", "原理", "解释", "说明一下",
+            "这是什么", "是什么意思", "啥意思", "是什么", "展开", "详细讲",
+            "多讲讲", "说下为什么", "说说为什么", "依据", "理由", "怎么理解",
+        )
+        return any(m in t for m in markers)
+
+    @staticmethod
     def _is_skip_answer(text: str) -> bool:
         """判断用户回答是否为"不知道/跳过/帮我定" (该因子按已处理记录, 不再追问)。"""
         t = (text or "").strip().lower()
@@ -881,9 +1236,11 @@ class Scaffold:
     def _inject_stage_hint(self, messages: list[dict]) -> None:
         """注入当前阶段的系统提示,如果还没有的话。"""
         if self.state.guidance_mode and self.state.stage == "eliciting":
-            hint = GUIDANCE_STAGE_HINT
-        else:
-            hint = STAGE_HINTS.get(self.state.stage)
+            # 分层引导: 每轮由 task_card 注入一张精确的任务指令卡
+            # （当前在哪 / 你的任务 / 你不要做），不再叠加模糊的 GUIDANCE_STAGE_HINT，
+            # 避免 LLM 从多提示里猜该做什么。
+            return
+        hint = STAGE_HINTS.get(self.state.stage)
         if not hint:
             return
         # 检查最近5条消息中是否已有阶段提示 (content 可能为 None, 如工具调用消息)
