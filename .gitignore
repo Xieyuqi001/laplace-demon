@@ -34,6 +34,7 @@ mph/*.mph
 # 临时文件
 *.tmp
 *.bak
+*.log
 
 # Local Netlify folder
 .netlify
