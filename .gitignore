@@ -29,7 +29,10 @@ src/agent/config_local.py
 docs/**/*.pdf
 
 # COMSOL 模型文件较大，可重新生成，不进版本控制
-mph/*.mph
+mph/
+
+# MVP 流水线生成物（BC Schema / livelink 脚本可复现）
+mvp_output/
 
 # 临时文件
 *.tmp
