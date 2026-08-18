@@ -222,12 +222,15 @@ _DEFAULT_PARAM_VALUES = {
 
 def _ensure_b_required_params(schema: dict, result: MVPResult,
                               verbose: bool = True) -> None:
-    """补全 B 引擎必填参数（REQUIRED_PARAMS_BY_FEATURE + MODE_DEPENDENT_PARAMS）。
+    """补全 B 引擎必填参数（REQUIRED_PARAMS_BY_FEATURE + MODE_DEPENDENT_PARAMS）+ 缺 mode。
 
-    案例数据可能缺某参数（如 Outlet 缺 p0），补默认值并标 source=default，
-    保证 validate_schema_complete 通过、脚本可生成。补全记入 warnings。
+    案例数据可能缺某参数（如 Outlet 缺 p0）或缺 mode（如 CoaxialPort），
+    补默认值并标 source=default，保证 validate_schema_complete 通过、脚本可生成。
+    补全记入 warnings。
     """
+    from ..guidance import _infer_mode, _MODE_REQUIRED_FEATURES, _MODE_KEY_BY_FEATURE
     filled = 0
+    mode_filled = 0
     for pi in schema.get("physics_interfaces", []):
         for bc in pi.get("boundary_conditions", []):
             fname = bc.get("feature_name", "")
@@ -235,6 +238,19 @@ def _ensure_b_required_params(schema: dict, result: MVPResult,
             if not isinstance(params, dict):
                 params = {}
                 bc["parameters"] = params
+            # 缺 mode 的必填特征 → 按参数推断默认（CoaxialPort→TEM 等）
+            if fname in _MODE_REQUIRED_FEATURES:
+                mode = bc.get("mode")
+                if not isinstance(mode, dict) or not mode:
+                    bc["mode"] = _infer_mode(fname, params)
+                    mode_filled += 1
+                else:
+                    mk = _MODE_KEY_BY_FEATURE.get(fname)
+                    if mk and mk not in mode and mode.get("type"):
+                        mode[mk] = mode["type"]
+                    if not mode.get("source"):
+                        mode["source"] = {"source": "agent_inferred", "confidence": "medium",
+                                          "evidence": "模式标注由 Agent 补全"}
             required = set(REQUIRED_PARAMS_BY_FEATURE.get(fname, []))
             mode = bc.get("mode", {}) or {}
             if isinstance(mode, dict):
@@ -252,10 +268,11 @@ def _ensure_b_required_params(schema: dict, result: MVPResult,
                     "evidence": "B 引擎必填参数默认补全（可修改）",
                 }
                 filled += 1
-    if filled:
-        result.warnings.append(f"补全 {filled} 个 B 引擎必填参数（默认值，可修改）")
+    if filled or mode_filled:
+        result.warnings.append(
+            f"补全 {filled} 个必填参数 + {mode_filled} 个 mode（默认值，可修改）")
         if verbose:
-            print(f"  [Step5 补全] 补全 {filled} 个 B 引擎必填参数（默认值）")
+            print(f"  [Step5 补全] 补全 {filled} 个必填参数 + {mode_filled} 个 mode")
 
 
 def _build_metadata(result: MVPResult) -> dict:
@@ -303,6 +320,80 @@ def _apply_override_to_base(base: dict, pkey: str, val: str,
     result.warnings.append(f"修改 '{pkey}={val}' 未定位到 BC Schema 参数路径（展示层已更新）")
 
 
+# ── Step 4.5: 代码填充标准值（LLM 决策 + 代码骨架合并）──────
+
+def _merge_decision_into_layers(result: MVPResult) -> None:
+    """把 LLM 决策框架合并到代码侧字段骨架，产出最终 layers。
+
+    - base = 代码侧字段骨架（suggestion_from_fields 风格：带 label 的值对象）
+    - LLM refinements 覆盖同名键 / 追加新键（带 reason 作为 evidence）
+    - LLM decision 作为每层的"决策要点"段落（决策层，非参数层）
+    """
+    sug = result.suggestion
+    if sug is None:
+        return
+    # 骨架层 → 值对象（带 label）
+    layers: dict[str, dict] = {}
+    for ls in LAYERS:
+        fields = result.fields_by_layer.get(ls.key, []) or []
+        layer: dict[str, dict] = {}
+        for f in fields:
+            layer[f.key] = {
+                "label": f.label,
+                "value": f.suggested_value,
+                "source_case": f.source_case,
+                "source": "kb",
+                "confidence": f.confidence,
+                "evidence": f"案例 {f.source_case} 标准设置",
+            }
+        layers[ls.key] = layer
+    # LLM refinements 覆盖/追加（个性化调整，source=agent_inferred + reason）
+    refs = sug.refinements or {}
+    for k, v in refs.items():
+        if not isinstance(v, dict):
+            continue
+        val = v.get("value")
+        reason = v.get("reason", "")
+        # 尝试按物理量关键词找到骨架层里对应字段
+        target_field = None
+        for ls in LAYERS:
+            for fkey, fv in layers[ls.key].items():
+                if _share_keyword(k, fkey) or _share_keyword(k, str(fv.get("label", ""))):
+                    target_field = (ls.key, fkey)
+                    break
+            if target_field:
+                break
+        if target_field:
+            lk, fk = target_field
+            layers[lk][fk]["value"] = val
+            layers[lk][fk]["source"] = "user_specified"
+            layers[lk][fk]["source_case"] = None
+            layers[lk][fk]["confidence"] = "high"
+            layers[lk][fk]["evidence"] = reason or "用户/LLM 针对该模型的调整"
+        else:
+            # 追加为新键（该层归属：尝试按 decision 层名，默认放 physics）
+            lay = "physics"
+            for ls in LAYERS:
+                if k in layers[ls.key]:
+                    lay = ls.key
+                    break
+            layers[lay][k] = {
+                "label": k, "value": val, "source_case": None,
+                "source": "agent_inferred", "confidence": "medium",
+                "evidence": reason or "针对该用户模型的调整",
+            }
+    # LLM decision 作为每层"决策要点"段落（非值对象，展示时单列）
+    decision = sug.decision or {}
+    for ls in LAYERS:
+        d = decision.get(ls.key)
+        if isinstance(d, dict) and d:
+            layers[ls.key]["__decision__"] = {
+                "_type": "decision_notes",
+                "notes": [f"{kk}: {vv}" for kk, vv in d.items() if str(vv).strip()],
+            }
+    sug.layers = layers
+
+
 # ── 主流程 ─────────────────────────────────────────────────
 
 def run_pipeline(user_input: str, brain, cases: list[dict] | None = None,
@@ -325,10 +416,13 @@ def run_pipeline(user_input: str, brain, cases: list[dict] | None = None,
     # Step 3: 骨架
     result.fields_by_layer = step3_skeleton(user_input, result.cases)
 
-    # Step 4: LLM 整合
+    # Step 4: LLM 决策框架（selected_case / decision / refinements / missing_info）
     result.suggestion = integrate(result.intent.to_dict(), result.cases,
                                   result.fields_by_layer, brain, verbose=verbose)
     result.warnings.extend(result.suggestion.warnings)
+
+    # Step 4.5: 代码填充标准值 → layers（LLM 决策 + 代码骨架合并）
+    _merge_decision_into_layers(result)
 
     # Step 5: 校验
     _validate_enums(result, verbose)
@@ -461,9 +555,11 @@ def _update_layer_value(suggestion: LayeredSuggestion, target: str,
         if isinstance(node, dict):
             for k, v in node.items():
                 if isinstance(v, dict) and "value" in v:
-                    # 键名或 label 含 target
+                    # 键名 / label 含 target，或共享物理量关键词（"风速"→Uav）
                     label = v.get("label", "") or ""
-                    if target in k or target in str(label):
+                    if (target in k or target in str(label)
+                            or _share_keyword(target, k)
+                            or _share_keyword(target, str(label))):
                         v["value"] = value
                         v["source"] = "user_specified"
                         v["source_case"] = None

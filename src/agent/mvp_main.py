@@ -49,8 +49,11 @@ def _fmt_value(v: dict, indent: int = 0) -> str:
 
 
 def _fmt_node(k: str, v, indent: int = 0) -> list[str]:
-    """递归格式化：值对象 → 一行；嵌套 dict/list → 分节递归。"""
+    """递归格式化：值对象 → 一行；决策要点段落 → 斜体行；嵌套 → 分节递归。"""
     pad = "  " * indent
+    if isinstance(v, dict) and v.get("_type") == "decision_notes":
+        notes = v.get("notes", [])
+        return [f"{pad}▸ {n}" for n in notes] if notes else []
     if isinstance(v, dict) and "value" in v:
         return [_fmt_value(v, indent)]
     if isinstance(v, dict):
@@ -68,7 +71,10 @@ def _fmt_node(k: str, v, indent: int = 0) -> list[str]:
 
 def format_suggestion(sug: LayeredSuggestion) -> str:
     """按 6 层打印精简建模建议。"""
-    lines = [f"## 建模建议\n{sug.summary}\n"]
+    head = [f"## 建模建议\n{sug.summary}\n"]
+    if sug.selected_case:
+        head.append(f"基准案例: {sug.selected_case}\n")
+    lines = head
     layer_titles = {
         "overall": "整体模型理解", "geometry": "几何", "physics": "物理场",
         "material": "材料", "boundary": "边界条件", "solver": "求解",
@@ -187,11 +193,13 @@ def explain_fields(result: MVPResult) -> None:
         return
     for key, layer in sug.layers.items():
         for k, v in layer.items():
-            if isinstance(v, dict) and "value" in v:
-                print(f"  [{key}] {k} = {v.get('value')}")
-                print(f"      来源: {_src_label(v)}")
-                if v.get("evidence"):
-                    print(f"      依据: {v.get('evidence')}")
+            if not isinstance(v, dict) or "value" not in v:
+                continue
+            label = f"[{key}] {k}"
+            print(f"  {label} = {v.get('value')}")
+            print(f"      来源: {_src_label(v)}")
+            if v.get("evidence"):
+                print(f"      依据: {v.get('evidence')}")
 
 
 def finalize_output(result: MVPResult, script_dir: str | None) -> None:

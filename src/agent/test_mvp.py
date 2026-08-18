@@ -11,10 +11,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from src.agent.mvp.understand import (ModelingIntent, normalize_intent,
                                       parse_llm_json)
-from src.agent.mvp.integrate import normalize_suggestion
+from src.agent.mvp.integrate import normalize_decision, suggestion_from_fields
 from src.agent.mvp.pipeline import (MVPResult, _validate_enums,
                                     parse_modification, step2_retrieve,
-                                    _consume_missing_info, _share_keyword)
+                                    _consume_missing_info, _share_keyword,
+                                    _merge_decision_into_layers)
 from src.agent.mvp.integrate import LayeredSuggestion
 
 
@@ -72,47 +73,70 @@ def test_normalize_intent_none():
     assert intent.study_type == "stationary"
 
 
-# ── 3. 来源标注降级（幻觉防护）─────────────────────────────
+# ── 3. 决策框架归一化（selected_case 合法性）────────────────
 
-def test_suggestion_source_case_not_in_top_k():
-    top_ids = {"chip_cooling_001", "heat_sink_conjugate_001"}
-    obj = {
-        "summary": "t",
-        "layers": {
-            "boundary": {
-                "h": {"value": 10, "source_case": "made_up_case_999",
-                      "source": "kb", "confidence": "high", "evidence": "e"}
-            }
-        },
-    }
-    sug = normalize_suggestion(obj, top_ids)
-    h = sug.layers["boundary"]["h"]
-    assert h["source"] == "agent_inferred"      # 降级
-    assert h["source_case"] is None
-    assert h["confidence"] == "medium"          # high → medium 上限
+def test_decision_selected_case_not_in_top():
+    norm = normalize_decision(
+        {"summary": "t", "selected_case": "made_up_case_999",
+         "decision": {"overall": {"physics_domain": "heat"}},
+         "refinements": {}, "missing_info": []},
+        {"chip_cooling_001"})
+    assert norm["selected_case"] == ""           # 非法 → 置空
+    assert norm["warnings"]                      # 记 warning
 
 
-def test_suggestion_kb_without_case():
-    obj = {"layers": {"solver": {"study_type": {
-        "value": "stationary", "source_case": None,
-        "source": "kb", "confidence": "high", "evidence": "e"}}}}
-    sug = normalize_suggestion(obj, {"x"})
-    assert sug.layers["solver"]["study_type"]["source"] == "agent_inferred"
+def test_decision_valid_selected_case():
+    norm = normalize_decision(
+        {"summary": "t", "selected_case": "chip_cooling_001",
+         "decision": {"overall": {"physics_domain": "heat"}},
+         "refinements": {}, "missing_info": []},
+        {"chip_cooling_001"})
+    assert norm["selected_case"] == "chip_cooling_001"
 
 
-def test_suggestion_valid_kb_kept():
-    obj = {"layers": {"boundary": {"h": {
-        "value": 10, "source_case": "chip_cooling_001",
-        "source": "kb", "confidence": "high", "evidence": "e"}}}}
-    sug = normalize_suggestion(obj, {"chip_cooling_001"})
-    assert sug.layers["boundary"]["h"]["source"] == "kb"
-    assert sug.layers["boundary"]["h"]["source_case"] == "chip_cooling_001"
+def test_decision_bad_json():
+    norm = normalize_decision(None, {"a"})
+    assert norm["warnings"]
+    assert norm["decision"] == {}
 
 
-def test_suggestion_bad_json():
-    sug = normalize_suggestion(None, {"a"})
-    assert sug.warnings
-    assert sug.layers == {}
+# ── 3.5 代码填充标准值（骨架 + LLM 决策合并）────────────────
+
+def test_merge_decision_into_layers():
+    from src.agent.guidance import LAYERS
+    from src.agent.mvp.integrate import LayeredSuggestion
+    r = MVPResult(intent=ModelingIntent())
+    r.fields_by_layer = {ls.key: [] for ls in LAYERS}
+    # 造一个骨架字段
+    from src.agent.guidance import GuidanceField, FieldKind, FieldStatus
+    f = GuidanceField(key="boundary.ht.Inlet.0.Uav", label="入口平均流速",
+                      layer="boundary", kind=FieldKind.VALUE,
+                      path="physics_interfaces[0].boundary_conditions[0].parameters.Uav",
+                      source_case="chip_cooling_001", suggested_value="1.5[m/s]",
+                      confidence="high", required=True)
+    r.fields_by_layer["boundary"] = [f]
+    r.suggestion = LayeredSuggestion(
+        summary="t", selected_case="chip_cooling_001",
+        decision={"boundary": {"关键边界": "入口流速控制"}},
+        refinements={"入口平均流速": {"value": "0.8[m/s]", "reason": "用户改风速"}},
+    )
+    _merge_decision_into_layers(r)
+    layers = r.suggestion.layers
+    assert layers["boundary"]["boundary.ht.Inlet.0.Uav"]["value"] == "0.8[m/s]"
+    assert layers["boundary"]["boundary.ht.Inlet.0.Uav"]["source"] == "user_specified"
+    # decision 要点段落
+    assert layers["boundary"]["__decision__"]["_type"] == "decision_notes"
+
+
+def test_suggestion_from_fields_has_label():
+    from src.agent.guidance import LAYERS, GuidanceField, FieldKind
+    f = GuidanceField(key="boundary.h", label="对流系数", layer="boundary",
+                      kind=FieldKind.VALUE, path="x", source_case="chip_cooling_001",
+                      suggested_value="10", confidence="high")
+    sug = suggestion_from_fields({"boundary": [f]})
+    v = sug.layers["boundary"]["boundary.h"]
+    assert v["label"] == "对流系数"
+    assert v["source"] == "kb"
 
 
 # ── 4. 检索回退 ────────────────────────────────────────────
